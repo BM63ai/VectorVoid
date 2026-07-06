@@ -1,0 +1,16 @@
+{
+  "scores": [
+    {
+      "initials": "AAA",
+      "score": 10000
+    },
+    {
+      "initials": "BBB",
+      "score": 5000
+    },
+    {
+      "initials": "CCC",
+      "score": 2500
+    }
+  ]
+}

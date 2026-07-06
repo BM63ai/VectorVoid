@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vector Void</title>
+    <link rel="stylesheet" href="arcade.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <section class="stage" aria-label="Vector Void arcade game">
+        <canvas id="gameCanvas" width="1280" height="720" aria-label="Vector Void game screen"></canvas>
+        <div class="hud" aria-hidden="true">
+          <div><span>Score</span><strong id="score">0</strong></div>
+          <div><span>Level</span><strong id="wave">1</strong></div>
+          <div><span>Lives</span><strong id="lives">3</strong></div>
+          <div><span>Shield</span><strong id="shield">3</strong></div>
+          <div><span>Hyper</span><strong id="hyper">Ready</strong></div>
+          <div><span>Best</span><strong id="best">0</strong></div>
+        </div>
+        <div id="statusLine" class="status-line">Rotate, thrust, fire, and clear the field.</div>
+        <div id="banner" class="banner">
+          <div class="prestart-score">
+            <span>High Score</span>
+            <strong id="preStartBest">0</strong>
+          </div>
+          <img id="logoImage" class="logo-image" src="assets/images/vector-void-logo-new.png" alt="Vector Void">
+          <h1 id="bannerTitle" class="banner-title hidden">Vector Void</h1>
+          <div id="bannerMessage" class="banner-message hidden"></div>
+          <div id="attractPanel" class="attract-panel">
+            <div id="attractGameplay" class="attract-page">
+              <div class="mini-screen" aria-hidden="true">
+                <span class="mini-ship"></span>
+                <span class="mini-shape mini-square"></span>
+                <span class="mini-shape mini-triangle"></span>
+                <span class="mini-shape mini-pentagon"></span>
+                <span class="mini-kite"></span>
+              </div>
+            </div>
+            <div id="attractInfo" class="attract-page hidden">
+              <p>Scoring</p>
+              <h2>Choose your void</h2>
+              <ul>
+                <li>Shapes: 20 / 50 / 100</li>
+                <li>Large saucer: 200</li>
+                <li>Small saucer: 1000</li>
+                <li>Kites: 500</li>
+              </ul>
+              <div id="difficultyInfo" class="difficulty-info">Easy: large saucers, extra ship every 10,000.</div>
+            </div>
+          </div>
+          <fieldset class="difficulty-picker" aria-label="Hardness">
+            <legend>Hardness</legend>
+            <input id="difficultyEasy" name="difficulty" type="radio" value="easy" checked>
+            <label for="difficultyEasy">Easy</label>
+            <input id="difficultyMed" name="difficulty" type="radio" value="med">
+            <label for="difficultyMed">Med</label>
+            <input id="difficultyHard" name="difficulty" type="radio" value="hard">
+            <label for="difficultyHard">Hard</label>
+          </fieldset>
+          <select id="difficultySelect" class="hidden" aria-label="Hardness">
+            <option value="easy">Easy</option>
+            <option value="med">Med</option>
+            <option value="hard">Hard</option>
+          </select>
+          <div id="scoreEntry" class="score-entry hidden">
+            <label for="initialsInput">Enter initials</label>
+            <input id="initialsInput" type="text" inputmode="latin" maxlength="3" autocomplete="off" spellcheck="false" aria-label="Three letter initials">
+            <button id="saveScoreButton" type="button">Save</button>
+          </div>
+          <button id="startButton" type="button">Start</button>
+        </div>
+      </section>
+      <footer class="control-deck" aria-label="Game controls and high scores">
+        <div class="score-table">
+          <span>High Scores</span>
+          <ol id="highScoresList">
+            <li>AAA 0</li>
+            <li>BBB 0</li>
+            <li>CCC 0</li>
+          </ol>
+        </div>
+        <div class="actions">
+          <button id="pauseButton" type="button">Pause</button>
+          <button id="soundButton" type="button">Sound</button>
+          <button id="restartButton" type="button">Restart</button>
+        </div>
+      </footer>
+    </main>
+    <script src="arcade.js"></script>
+  </body>
+</html>
