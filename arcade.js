@@ -101,13 +101,12 @@ const DIFFICULTIES = {
     extraStep: 20000,
     extraCap: 300000,
     saucers: "both",
-    kiteCooldownEarly: 10,
-    kiteCooldownLate: 10,
+    kiteCooldownEarly: 15,
+    kiteCooldownLate: 15,
     kiteStartDisplayLevel: 1,
     kiteSpeedBoost: 1.3,
     kiteHoming: "proximity",
     kiteCounts: [
-      { score: 20000, count: 10 },
       { score: 10000, count: 8 },
       { score: 0, count: 6 }
     ]
@@ -1027,10 +1026,8 @@ function updateKites(dt) {
 function spawnKites() {
   state.kites = [];
   const count = kiteSpawnCount();
-  for (let i = 0; i < count; i += 1) {
-    const edge = Math.floor(rand(0, 4));
-    const x = edge === 0 ? -35 : edge === 1 ? W + 35 : rand(0, W);
-    const y = edge === 2 ? -35 : edge === 3 ? H + 35 : rand(0, H);
+  for (const point of kiteSpawnPoints(count)) {
+    const { x, y } = point;
     const angle = Math.atan2(state.ship.y - y, state.ship.x - x);
     const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost;
     state.kites.push({
@@ -1046,6 +1043,21 @@ function spawnKites() {
   }
   state.kiteCooldown = Infinity;
   say("Kites incoming");
+}
+
+function kiteSpawnPoints(count) {
+  const margin = 35;
+  const points = [
+    { x: -margin, y: -margin },
+    { x: W + margin, y: -margin },
+    { x: -margin, y: H + margin },
+    { x: W + margin, y: H + margin },
+    { x: W / 2, y: -margin },
+    { x: W / 2, y: H + margin },
+    { x: -margin, y: H / 2 },
+    { x: W + margin, y: H / 2 }
+  ];
+  return points.slice(0, Math.min(count, points.length));
 }
 
 function kiteSpawnCount() {
