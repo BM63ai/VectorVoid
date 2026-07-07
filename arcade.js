@@ -260,7 +260,7 @@ function resize() {
   oy = (rect.height - H * scale) / 2;
 }
 
-function startGame() {
+function startGame(startLevel = null) {
   ensureAudio();
   cancelAnimationFrame(rafId);
   cancelAnimationFrame(attractRafId);
@@ -269,6 +269,10 @@ function startGame() {
   localStorage.setItem("vectorVoidDifficulty", difficultySelect.value);
   inputLockedToKeyboard = true;
   state = newState();
+  if (Number.isFinite(startLevel) && startLevel > 0) {
+    state.wave = startLevel;
+    state.displayLevel = startLevel;
+  }
   running = true;
   paused = false;
   setBannerText("", "");
@@ -280,6 +284,27 @@ function startGame() {
   updateHud();
   lastTime = performance.now();
   rafId = requestAnimationFrame(loop);
+}
+
+function startLevelTest() {
+  startGame(25);
+  say("Level 25 test");
+}
+
+function returnToMenu() {
+  running = false;
+  paused = false;
+  setThrustSound(false);
+  cancelAnimationFrame(rafId);
+  hideScoreEntry();
+  state = newState();
+  banner.classList.remove("hidden");
+  setBannerText("", "");
+  startButton.textContent = "Start";
+  pauseButton.textContent = "Pause";
+  updateHud();
+  draw();
+  startAttractLoop();
 }
 
 function startAttractLoop() {
@@ -1296,6 +1321,17 @@ async function saveHighScores() {
   updateHighScoreDisplay();
 }
 
+async function resetHighScores() {
+  highScores = normalizeHighScores(DEFAULT_SCORES);
+  localStorage.removeItem("vectorVoidBest");
+  await saveHighScores();
+  if (state) {
+    state.best = highScores[0]?.score || 0;
+    updateHud();
+  }
+  say("High scores reset");
+}
+
 function qualifiesForHighScore(score) {
   if (score <= 0) return false;
   return highScores.length < 3 || score > highScores[highScores.length - 1].score;
@@ -2110,6 +2146,24 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     submitHighScore();
     return;
+  }
+  if (!event.repeat) {
+    const secretKey = event.key.toLowerCase();
+    if (secretKey === "h") {
+      event.preventDefault();
+      resetHighScores();
+      return;
+    }
+    if (secretKey === "e" && running) {
+      event.preventDefault();
+      returnToMenu();
+      return;
+    }
+    if (secretKey === "c" && !running) {
+      event.preventDefault();
+      startLevelTest();
+      return;
+    }
   }
   keys[event.key] = true;
   if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Control", "Shift"].includes(event.key) || event.code === "ControlRight") event.preventDefault();
