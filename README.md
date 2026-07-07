@@ -10,7 +10,7 @@ Double-click `Start Vector Void.bat`, or run:
 node server.js
 ```
 
-Then open `http://localhost:8020/arcade.html`.
+Then open `http://localhost:8020/index.html`.
 
 ## Controls
 

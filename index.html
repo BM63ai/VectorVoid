@@ -28,17 +28,8 @@
           <h1 id="bannerTitle" class="banner-title hidden">Vector Void</h1>
           <div id="bannerMessage" class="banner-message hidden"></div>
           <div id="attractPanel" class="attract-panel">
-            <div id="attractGameplay" class="attract-page">
-              <div class="mini-screen" aria-hidden="true">
-                <span class="mini-ship"></span>
-                <span class="mini-shape mini-square"></span>
-                <span class="mini-shape mini-triangle"></span>
-                <span class="mini-shape mini-pentagon"></span>
-                <span class="mini-kite"></span>
-              </div>
-            </div>
+            <div id="attractGameplay" class="attract-page"></div>
             <div id="attractInfo" class="attract-page hidden">
-              <p>Scoring</p>
               <h2>Choose your void</h2>
               <ul>
                 <li>Shapes: 20 / 50 / 100</li>
@@ -64,8 +55,8 @@
             <option value="hard">Hard</option>
           </select>
           <div id="scoreEntry" class="score-entry hidden">
-            <label for="initialsInput">Enter initials</label>
-            <input id="initialsInput" type="text" inputmode="latin" maxlength="3" autocomplete="off" spellcheck="false" aria-label="Three letter initials">
+            <label for="initialsInput">Enter name</label>
+            <input id="initialsInput" type="text" inputmode="latin" maxlength="3" autocomplete="off" spellcheck="false" aria-label="One to three letter name">
             <button id="saveScoreButton" type="button">Save</button>
           </div>
           <button id="startButton" type="button">Start</button>

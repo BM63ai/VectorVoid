@@ -689,6 +689,11 @@ function pollGamepad() {
   const pressed = (index) => Boolean(pad.buttons[index]?.pressed);
   const justPressed = (index) => pressed(index) && !padState.buttons[index];
 
+  if (pendingHighScore != null) {
+    if (justPressed(0)) submitHighScore();
+    padState.buttons = pad.buttons.map((button) => button.pressed);
+    return;
+  }
   if (!running && justPressed(8)) {
     cycleDifficulty();
     padState.buttons = pad.buttons.map((button) => button.pressed);
@@ -1254,7 +1259,7 @@ function readStoredHighScores() {
 function normalizeHighScores(scores) {
   return scores
     .map((s) => ({
-      initials: String(s.initials || "AAA").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3).padEnd(3, "A"),
+      initials: String(s.initials || "A").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "A",
       score: Math.max(0, Number(s.score) || 0)
     }))
     .sort((a, b) => b.score - a.score)
@@ -1305,7 +1310,7 @@ function showScoreEntry() {
   initialsInput.value = "";
   saveScoreButton.disabled = true;
   setTimeout(() => initialsInput.focus(), 0);
-  say("Enter three initials");
+  say("Enter name. Fire saves.");
 }
 
 function hideScoreEntry() {
@@ -1319,7 +1324,7 @@ function hideScoreEntry() {
 async function submitHighScore() {
   if (pendingHighScore == null) return;
   const initials = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
-  if (initials.length !== 3) return;
+  if (initials.length < 1) return;
   highScores.push({ initials, score: pendingHighScore });
   await saveHighScores();
   state.best = highScores[0]?.score || state.best;
@@ -2101,6 +2106,11 @@ window.addEventListener("gamepaddisconnected", () => {
 
 document.addEventListener("keydown", (event) => {
   if (!audioEnabled) ensureAudio();
+  if (pendingHighScore != null && event.key === " ") {
+    event.preventDefault();
+    submitHighScore();
+    return;
+  }
   keys[event.key] = true;
   if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Control", "Shift"].includes(event.key) || event.code === "ControlRight") event.preventDefault();
   if (event.key === "Escape") togglePause();
@@ -2154,12 +2164,14 @@ for (const radio of difficultyRadios) {
 }
 initialsInput.addEventListener("input", () => {
   initialsInput.value = initialsInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
-  saveScoreButton.disabled = initialsInput.value.length !== 3;
-  if (initialsInput.value.length === 3) submitHighScore();
+  saveScoreButton.disabled = initialsInput.value.length < 1;
 });
 initialsInput.addEventListener("keydown", (event) => {
   event.stopPropagation();
-  if (event.key === "Enter") submitHighScore();
+  if (event.key === " " || event.key === "Enter") {
+    event.preventDefault();
+    submitHighScore();
+  }
 });
 saveScoreButton.addEventListener("click", submitHighScore);
 

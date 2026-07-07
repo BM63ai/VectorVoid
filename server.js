@@ -26,7 +26,7 @@ function normalize(scores) {
   if (!Array.isArray(scores)) return defaults;
   return scores
     .map((entry) => ({
-      initials: String(entry.initials || "AAA").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3).padEnd(3, "A"),
+      initials: String(entry.initials || "A").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "A",
       score: Math.max(0, Number(entry.score) || 0)
     }))
     .sort((a, b) => b.score - a.score)
@@ -56,7 +56,7 @@ function send(res, status, body, type = "text/plain; charset=utf-8") {
 
 function serveFile(req, res) {
   const urlPath = decodeURIComponent(new URL(req.url, `http://127.0.0.1:${port}`).pathname);
-  const requested = urlPath === "/" ? "arcade.html" : urlPath.replace(/^[/\\]+/, "");
+  const requested = urlPath === "/" ? "index.html" : urlPath.replace(/^[/\\]+/, "");
   const safePath = path.normalize(requested).replace(/^(\.\.[/\\])+/, "");
   const filePath = path.join(root, safePath);
   if (!filePath.startsWith(root)) {
@@ -102,5 +102,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Vector Void running at http://127.0.0.1:${port}/arcade.html`);
+  console.log(`Vector Void running at http://127.0.0.1:${port}/index.html`);
 });
