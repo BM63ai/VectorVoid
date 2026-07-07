@@ -337,6 +337,7 @@ function loop(time) {
 
 function spawnWave() {
   resetLevelResources();
+  state.bullets = [];
   if (isBonusLevel(state.displayLevel)) {
     startBonusIntro();
     return;
