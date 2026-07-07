@@ -32,6 +32,9 @@ const H = 720;
 const TAU = Math.PI * 2;
 const SHIP_RADIUS = 14;
 const SHIP_DRAW = 0.82;
+const RESPAWN_INVULNERABLE_SECONDS = 1.5;
+const RESPAWN_BLOCKED_CLEARANCE = 100;
+const RESPAWN_BLOCKED_HOLD_SECONDS = 0.25;
 const SHIELD_SECONDS = 2;
 const SHIELDS_PER_LEVEL = 3;
 const WAVE_SPAWN_DELAY = 0.5;
@@ -201,7 +204,7 @@ function freshShip(x = null, y = null) {
     vy: 0,
     a: -Math.PI / 2,
     fire: 0,
-    inv: 2.25,
+    inv: RESPAWN_INVULNERABLE_SECONDS,
     thrust: 0,
     dead: false
   };
@@ -247,7 +250,7 @@ function shipClearance(x, y) {
 }
 
 function shipSpawnBlocked() {
-  return shipClearance(state.ship.x, state.ship.y) < 92;
+  return shipClearance(state.ship.x, state.ship.y) < RESPAWN_BLOCKED_CLEARANCE;
 }
 
 function resize() {
@@ -655,7 +658,7 @@ function updateShip(dt) {
     return;
   }
   if (s.inv > 0 && shipSpawnBlocked()) {
-    s.inv = Math.max(s.inv, 0.35);
+    s.inv = Math.max(s.inv, RESPAWN_BLOCKED_HOLD_SECONDS);
   } else {
     s.inv = Math.max(0, s.inv - dt);
   }
