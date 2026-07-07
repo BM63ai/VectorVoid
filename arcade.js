@@ -67,6 +67,7 @@ const DIFFICULTIES = {
     extraStep: 10000,
     extraCap: Infinity,
     saucers: "large",
+    kiteFirstDelay: null,
     kiteCooldownEarly: 20,
     kiteCooldownLate: 15,
     kiteStartDisplayLevel: 1,
@@ -84,6 +85,7 @@ const DIFFICULTIES = {
     extraStep: 15000,
     extraCap: 500000,
     saucers: "both",
+    kiteFirstDelay: 20,
     kiteCooldownEarly: 15,
     kiteCooldownLate: 15,
     kiteStartDisplayLevel: 1,
@@ -101,6 +103,7 @@ const DIFFICULTIES = {
     extraStep: 20000,
     extraCap: 300000,
     saucers: "both",
+    kiteFirstDelay: 30,
     kiteCooldownEarly: 15,
     kiteCooldownLate: 15,
     kiteStartDisplayLevel: 1,
@@ -352,7 +355,7 @@ function startWaveIntro() {
   state.kites = [];
   state.asteroids = [];
   state.nextUfo = Math.max(5, 13 - state.wave * 0.8);
-  state.kiteCooldown = kitesAllowed() ? rand(4, 8) : Infinity;
+  state.kiteCooldown = kitesAllowed() ? initialKiteCooldownSeconds() : Infinity;
   state.bonusWave = false;
   state.pendingWave = {
     shapes: shapesForWave(state.wave),
@@ -1073,6 +1076,10 @@ function kitesAllowed() {
 
 function kiteCooldownSeconds() {
   return state.displayLevel > 8 ? difficulty.kiteCooldownLate : difficulty.kiteCooldownEarly;
+}
+
+function initialKiteCooldownSeconds() {
+  return Number.isFinite(difficulty.kiteFirstDelay) ? difficulty.kiteFirstDelay : rand(4, 8);
 }
 
 function currentKiteSpeed(k) {
