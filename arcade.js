@@ -47,7 +47,7 @@ const SHAPE_TYPES = [
   { shape: "pentagon", sides: 5, color: "#ff4b6c", label: "pentagons" },
   { shape: "hexagon", sides: 6, color: "#ffd65a", label: "hexagons" },
   { shape: "heptagon", sides: 7, color: "#b86cff", label: "heptagons" },
-  { shape: "diamond", color: "#35f2ff", label: "diamonds", points: [[0, -1], [0.78, 0], [0, 1], [-0.78, 0]] },
+  { shape: "octagon", sides: 8, color: "#35f2ff", label: "octagons" },
   { shape: "rhombus", color: "#ff9f3d", label: "rhombus", points: [[-0.62, -0.78], [0.92, -0.78], [0.62, 0.78], [-0.92, 0.78]] }
 ];
 const BONUS_COLORS = ["#39a7ff", "#68ffa6", "#ffd65a", "#b86cff", "#35f2ff", "#ff9f3d", "#ffffff"];
@@ -778,7 +778,7 @@ function updateBullets(dt) {
       for (let ki = state.kites.length - 1; ki >= 0; ki -= 1) {
         const k = state.kites[ki];
         if (distWrap(b.x, b.y, k.x, k.y) < k.r + b.r) {
-          addScore(500);
+          addScore(350);
           playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(k.x, k.y, "#ffffff", 34, 290);
           state.kites.splice(ki, 1);
@@ -792,7 +792,7 @@ function updateBullets(dt) {
       for (let ui = state.ufos.length - 1; ui >= 0; ui -= 1) {
         const u = state.ufos[ui];
         if (distWrap(b.x, b.y, u.x, u.y) < u.r + b.r) {
-          addScore(u.small ? 1000 : 200);
+          addScore(u.small ? 750 : 250);
           playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(u.x, u.y, "#ff4b6c", 44, 320);
           state.ufos.splice(ui, 1);
@@ -854,7 +854,7 @@ function hitSolidStar(index) {
   playSound("asteroidSmall", () => playNoise(0.08, 0.08, 520), 0.34);
   if (star.hitsLeft <= 0) {
     state.asteroids.splice(index, 1);
-    const points = star.bonusSolidStar ? 750 : 1500;
+    const points = star.bonusSolidStar ? 750 : 500;
     addScore(points);
     if (star.bonus) state.bonusScore += points;
     burst(star.x, star.y, star.color, 34, 250);
@@ -885,10 +885,10 @@ function randomMutationColor(currentColor) {
 }
 
 function scoreForAsteroid(a) {
-  if (a.solidStar) return a.bonusSolidStar ? 750 : 1500;
+  if (a.solidStar) return a.bonusSolidStar ? 750 : 500;
   if (a.pinkBonus) return 1000;
-  if (a.bonus) return a.size === 3 ? 250 : a.size === 2 ? 500 : 1000;
-  return a.size === 3 ? 20 : a.size === 2 ? 50 : 100;
+  if (a.bonus) return 450;
+  return a.size === 3 ? 25 : a.size === 2 ? 50 : 100;
 }
 
 function updateAsteroids(dt) {
