@@ -301,8 +301,8 @@ function startGame(startLevel = null) {
 }
 
 function startLevelTest() {
-  startGame(10);
-  say("Level 10 test");
+  startGame(15);
+  say("Level 15 test");
 }
 
 function returnToMenu() {
