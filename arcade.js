@@ -1556,9 +1556,26 @@ function blackoutActive() {
 
 function drawBlackoutField() {
   ctx.save();
-  ctx.fillStyle = state.mode === "kiteLevel" ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.64)";
+  ctx.fillStyle = state.mode === "kiteLevel" ? "rgba(0,0,0,0.78)" : "rgba(0,0,0,0.86)";
   ctx.fillRect(-20, -20, W + 40, H + 40);
+  if (state.ship && !state.ship.dead) {
+    ctx.globalCompositeOperation = "destination-out";
+    const glow = ctx.createRadialGradient(state.ship.x, state.ship.y, 70, state.ship.x, state.ship.y, 285);
+    glow.addColorStop(0, "rgba(0,0,0,0.72)");
+    glow.addColorStop(0.52, "rgba(0,0,0,0.38)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(state.ship.x - 300, state.ship.y - 300, 600, 600);
+  }
   ctx.restore();
+}
+
+function blackoutVisibilityAlpha(obj) {
+  if (!blackoutActive() || state.mode === "kiteLevel" || !state.ship || state.ship.dead) return 1;
+  const distance = distWrap(obj.x, obj.y, state.ship.x, state.ship.y);
+  if (distance <= 230) return 1;
+  if (distance <= 430) return 0.38;
+  return 0.1;
 }
 
 function drawSpecialOverlay() {
@@ -1823,6 +1840,7 @@ function drawAsteroids() {
   ctx.shadowBlur = 12;
   ctx.lineWidth = 3;
   for (const a of state.asteroids) {
+    ctx.globalAlpha = blackoutVisibilityAlpha(a);
     drawWrapped(a, () => {
       ctx.save();
       ctx.translate(a.x, a.y);
@@ -1842,6 +1860,7 @@ function drawAsteroids() {
       ctx.restore();
     });
   }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
