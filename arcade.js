@@ -1556,16 +1556,16 @@ function blackoutActive() {
 
 function drawBlackoutField() {
   ctx.save();
-  ctx.fillStyle = state.mode === "kiteLevel" ? "rgba(0,0,0,0.78)" : "rgba(0,0,0,0.86)";
+  ctx.fillStyle = "#000";
   ctx.fillRect(-20, -20, W + 40, H + 40);
   if (state.ship && !state.ship.dead) {
     ctx.globalCompositeOperation = "destination-out";
-    const glow = ctx.createRadialGradient(state.ship.x, state.ship.y, 70, state.ship.x, state.ship.y, 285);
-    glow.addColorStop(0, "rgba(0,0,0,0.72)");
-    glow.addColorStop(0.52, "rgba(0,0,0,0.38)");
+    const glow = ctx.createRadialGradient(state.ship.x, state.ship.y, 58, state.ship.x, state.ship.y, 310);
+    glow.addColorStop(0, "rgba(0,0,0,1)");
+    glow.addColorStop(0.48, "rgba(0,0,0,0.68)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(state.ship.x - 300, state.ship.y - 300, 600, 600);
+    ctx.fillRect(state.ship.x - 330, state.ship.y - 330, 660, 660);
   }
   ctx.restore();
 }
@@ -1573,9 +1573,9 @@ function drawBlackoutField() {
 function blackoutVisibilityAlpha(obj) {
   if (!blackoutActive() || state.mode === "kiteLevel" || !state.ship || state.ship.dead) return 1;
   const distance = distWrap(obj.x, obj.y, state.ship.x, state.ship.y);
-  if (distance <= 230) return 1;
-  if (distance <= 430) return 0.38;
-  return 0.1;
+  if (distance <= 220) return 1;
+  if (distance <= 310) return 0.35;
+  return 0;
 }
 
 function drawSpecialOverlay() {
