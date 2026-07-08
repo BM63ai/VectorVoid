@@ -1367,6 +1367,7 @@ function updateWaveFlow() {
     }
     state.ship = freshShip(state.ship.x, state.ship.y);
     state.mode = state.resumeMode || "playing";
+    if (state.mode === "kiteLevel" && state.kites.length === 0) spawnKites();
     say("Ship ready");
   }
   if (state.mode === "playing" && state.pendingWave == null && levelClear()) {
