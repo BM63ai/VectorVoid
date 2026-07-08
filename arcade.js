@@ -60,6 +60,9 @@ const SOLID_STAR_COLORS = ["#39a7ff", "#68ffa6", "#ff4b6c", "#ffd65a", "#b86cff"
 const BONUS_INTRO_SECONDS = 5;
 const BONUS_PLAY_SECONDS = 30;
 const BONUS_END_SECONDS = 5;
+const BLACKOUT_SECONDS = 20;
+const KITE_LEVEL_SECONDS = 30;
+const KITE_LEVEL_RESPAWN_SECONDS = 6;
 const DIFFICULTIES = {
   easy: {
     label: "Easy",
@@ -192,6 +195,9 @@ function newState() {
     bonusScore: 0,
     bonusPinkSpawned: false,
     bonusEndTimer: 0,
+    specialLevel: null,
+    blackoutTimer: 0,
+    kiteLevelTimer: 0,
     pendingWave: null,
     resumeMode: "playing"
   };
@@ -340,14 +346,19 @@ function loop(time) {
 function spawnWave() {
   resetLevelResources();
   state.bullets = [];
-  if (isBonusLevel(state.displayLevel)) {
+  const special = specialLevelFor(state.displayLevel);
+  if (special === "stars") {
     startBonusIntro();
     return;
   }
-  startWaveIntro();
+  if (special === "kites") {
+    startKiteLevel();
+    return;
+  }
+  startWaveIntro(special);
 }
 
-function startWaveIntro() {
+function startWaveIntro(special = null) {
   state.mode = "waveIntro";
   state.modeTime = 0;
   state.bullets = [];
@@ -357,6 +368,9 @@ function startWaveIntro() {
   state.nextUfo = Math.max(5, 13 - state.wave * 0.8);
   state.kiteCooldown = kitesAllowed() ? initialKiteCooldownSeconds() : Infinity;
   state.bonusWave = false;
+  state.specialLevel = special;
+  state.blackoutTimer = 0;
+  state.kiteLevelTimer = 0;
   state.pendingWave = {
     shapes: shapesForWave(state.wave),
     count: maxShapesForWave(state.wave)
@@ -369,6 +383,10 @@ function populatePendingWave() {
   if (!pending) return;
   state.mode = "playing";
   state.modeTime = 0;
+  if (state.specialLevel === "blackout") {
+    state.blackoutTimer = BLACKOUT_SECONDS;
+    say("Blackout surge");
+  }
   for (let i = 0; i < pending.count; i += 1) {
     let x = rand(0, W);
     let y = rand(0, H);
@@ -380,7 +398,7 @@ function populatePendingWave() {
     state.asteroids.push(makeAsteroid(x, y, 3, shape));
   }
   spawnSolidStars();
-  say(`Level ${state.displayLevel}: ${pending.count} vector shapes`);
+  say(state.specialLevel === "blackout" ? "Blackout surge" : `Level ${state.displayLevel}: ${pending.count} vector shapes`);
   state.pendingWave = null;
 }
 
@@ -433,6 +451,9 @@ function startBonusIntro() {
   state.mode = "bonusIntro";
   state.modeTime = 0;
   state.bonusWave = true;
+  state.specialLevel = "stars";
+  state.blackoutTimer = 0;
+  state.kiteLevelTimer = 0;
   state.bonusTimer = BONUS_PLAY_SECONDS;
   state.bonusScore = 0;
   state.bonusPinkSpawned = false;
@@ -444,6 +465,25 @@ function startBonusIntro() {
   state.nextUfo = Infinity;
   state.kiteCooldown = Infinity;
   say("Destroy star targets. Pink stars appear with 5 seconds left.");
+}
+
+function startKiteLevel() {
+  state.mode = "kiteLevel";
+  state.modeTime = 0;
+  state.bonusWave = false;
+  state.specialLevel = "kites";
+  state.blackoutTimer = 0;
+  state.kiteLevelTimer = KITE_LEVEL_SECONDS;
+  state.bullets = [];
+  state.asteroids = [];
+  state.ufos = [];
+  state.kites = [];
+  state.nextUfo = Infinity;
+  state.kiteCooldown = 0;
+  state.shieldCharges = SHIELDS_PER_LEVEL;
+  state.shieldTime = 0;
+  state.ship.inv = Math.max(state.ship.inv, 1.8);
+  say("Kite blackout");
 }
 
 function startBonusPlay() {
@@ -528,8 +568,16 @@ function starPoints(radius) {
   return points;
 }
 
+function specialLevelFor(displayLevel) {
+  if (displayLevel <= 0 || displayLevel % 5 !== 0) return null;
+  const slot = displayLevel % 15;
+  if (slot === 5) return "stars";
+  if (slot === 10) return "blackout";
+  return "kites";
+}
+
 function isBonusLevel(displayLevel) {
-  return displayLevel > 0 && displayLevel % 5 === 0;
+  return specialLevelFor(displayLevel) === "stars";
 }
 
 function shapesForWave(wave) {
@@ -590,6 +638,12 @@ function update(dt) {
     updateHud();
     return;
   }
+  if (updateKiteLevelFlow(dt)) {
+    updateParticles(dt);
+    updateHud();
+    return;
+  }
+  if (state.blackoutTimer > 0) state.blackoutTimer = Math.max(0, state.blackoutTimer - dt);
   updateShip(dt);
   updateBullets(dt);
   updateAsteroids(dt);
@@ -598,6 +652,28 @@ function update(dt) {
   updateParticles(dt);
   updateWaveFlow();
   updateHud();
+}
+
+function updateKiteLevelFlow(dt) {
+  if (state.mode !== "kiteLevel") return false;
+  updateShip(dt);
+  updateBullets(dt);
+  updateKites(dt);
+  state.kiteLevelTimer = Math.max(0, state.kiteLevelTimer - dt);
+  if (state.kiteLevelTimer <= 0) completeKiteLevel();
+  return true;
+}
+
+function completeKiteLevel() {
+  state.bullets = [];
+  state.kites = [];
+  state.ufos = [];
+  state.specialLevel = null;
+  state.displayLevel += 1;
+  state.wave += 1;
+  state.ship.inv = Math.max(state.ship.inv, 1.6);
+  say("Kite level clear");
+  spawnWave();
 }
 
 function updateBonusFlow(dt) {
@@ -611,6 +687,7 @@ function updateBonusFlow(dt) {
     updateHud();
     if (state.modeTime >= BONUS_END_SECONDS) {
       state.bonusWave = false;
+      state.specialLevel = null;
       state.displayLevel += 1;
       state.wave += 1;
       state.ship.inv = Math.max(state.ship.inv, 1.6);
@@ -813,7 +890,7 @@ function updateBullets(dt) {
           playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(k.x, k.y, "#ffffff", 34, 290);
           state.kites.splice(ki, 1);
-          if (state.kites.length === 0) state.kiteCooldown = kiteCooldownSeconds();
+          if (state.kites.length === 0) state.kiteCooldown = state.mode === "kiteLevel" ? KITE_LEVEL_RESPAWN_SECONDS : kiteCooldownSeconds();
           state.bullets.splice(bi, 1);
           hit = true;
           break;
@@ -996,7 +1073,8 @@ function updateUfos(dt) {
 
 function updateKites(dt) {
   if (!kitesAllowed()) return;
-  if (state.asteroids.length > 0 && state.kites.length === 0) {
+  const kiteOnly = state.mode === "kiteLevel";
+  if ((state.asteroids.length > 0 || kiteOnly) && state.kites.length === 0) {
     state.kiteCooldown -= dt;
     if (state.kiteCooldown <= 0) spawnKites();
   }
@@ -1023,7 +1101,7 @@ function updateKites(dt) {
     }
   }
   state.kites = state.kites.filter((k) => !k.dead);
-  if (state.kites.length === 0 && state.kiteCooldown <= 0) state.kiteCooldown = kiteCooldownSeconds();
+  if (state.kites.length === 0 && state.kiteCooldown <= 0) state.kiteCooldown = kiteOnly ? KITE_LEVEL_RESPAWN_SECONDS : kiteCooldownSeconds();
 }
 
 function spawnKites() {
@@ -1064,6 +1142,11 @@ function kiteSpawnPoints(count) {
 }
 
 function kiteSpawnCount() {
+  if (state.mode === "kiteLevel") {
+    if (difficulty.label === "Easy") return 4;
+    if (difficulty.label === "Med") return 6;
+    return 8;
+  }
   for (const rule of difficulty.kiteCounts || []) {
     if (state.score >= rule.score) return rule.count;
   }
@@ -1071,6 +1154,7 @@ function kiteSpawnCount() {
 }
 
 function kitesAllowed() {
+  if (state.mode === "kiteLevel") return true;
   return state.displayLevel >= difficulty.kiteStartDisplayLevel;
 }
 
@@ -1127,6 +1211,7 @@ function spawnUfo() {
 
 function killShip() {
   if (state.ship.dead) return;
+  const wasKiteLevel = state.mode === "kiteLevel";
   spawnShipDebris();
   setThrustSound(false);
   playSound("shipExplosion", () => {
@@ -1138,9 +1223,9 @@ function killShip() {
   state.shake = 16;
   state.lives -= 1;
   state.kites = [];
-  state.kiteCooldown = kitesAllowed() && state.asteroids.length > 0 ? kiteCooldownSeconds() : Infinity;
+  state.kiteCooldown = wasKiteLevel ? KITE_LEVEL_RESPAWN_SECONDS : kitesAllowed() && state.asteroids.length > 0 ? kiteCooldownSeconds() : Infinity;
   state.ship.dead = true;
-  state.resumeMode = state.bonusWave && state.bonusTimer > 0 ? "bonusPlaying" : "playing";
+  state.resumeMode = wasKiteLevel ? "kiteLevel" : state.bonusWave && state.bonusTimer > 0 ? "bonusPlaying" : "playing";
   state.mode = "respawn";
   state.modeTime = 0;
   say(state.lives > 0 ? "Ship lost. Stand by." : "Game over");
@@ -1444,6 +1529,7 @@ function draw() {
   ctx.translate(sx, sy);
   drawGrid();
   drawStars();
+  if (blackoutActive()) drawBlackoutField();
   if (!running) {
     if (pendingHighScore == null && attractMode === "gameplay") drawAttractDemo();
   } else {
@@ -1456,11 +1542,42 @@ function draw() {
     drawParticles();
   }
   if (state.bonusWave) drawBonusOverlay();
+  drawSpecialOverlay();
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${state.flash * 0.18})`;
     ctx.fillRect(-20, -20, W + 40, H + 40);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function blackoutActive() {
+  return running && (state.blackoutTimer > 0 || state.mode === "kiteLevel");
+}
+
+function drawBlackoutField() {
+  ctx.save();
+  ctx.fillStyle = state.mode === "kiteLevel" ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.64)";
+  ctx.fillRect(-20, -20, W + 40, H + 40);
+  ctx.restore();
+}
+
+function drawSpecialOverlay() {
+  if (!running) return;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "#d9fbff";
+  ctx.shadowBlur = 18;
+  if (state.blackoutTimer > 0) {
+    ctx.fillStyle = "#ffd65a";
+    ctx.font = "900 34px Orbitron, Arial, sans-serif";
+    ctx.fillText(`BLACKOUT ${Math.ceil(state.blackoutTimer)}s`, W / 2, 88);
+  } else if (state.mode === "kiteLevel") {
+    ctx.fillStyle = "#d9fbff";
+    ctx.font = "900 34px Orbitron, Arial, sans-serif";
+    ctx.fillText(`KITE BLACKOUT ${Math.ceil(state.kiteLevelTimer)}s`, W / 2, 88);
+  }
+  ctx.restore();
 }
 
 function drawBonusOverlay() {
@@ -1909,6 +2026,8 @@ function statusText() {
   if (paused) return `${shapeCount} Paused.`;
   if (!running) return `${shapeCount} Press start.`;
   if (state.bonusWave) return bonusStatusText(shapeCount);
+  if (state.mode === "kiteLevel") return `Kite blackout ${Math.ceil(state.kiteLevelTimer)}s. ${kiteStatusText()} Shields ${state.shieldCharges}.`;
+  if (state.blackoutTimer > 0) return `${shapeCount} Blackout ${Math.ceil(state.blackoutTimer)}s. ${kiteStatusText()}`;
   const shield = state.shieldTime > 0 ? `Shield ${Math.ceil(state.shieldTime)}s.` : `Shields ${state.shieldCharges}.`;
   const extra = state.messageTime > 0 ? state.message : `${kiteStatusText()} ${shield}`;
   return `${shapeCount} ${extra}`;
