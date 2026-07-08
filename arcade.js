@@ -61,6 +61,8 @@ const BONUS_INTRO_SECONDS = 5;
 const BONUS_PLAY_SECONDS = 30;
 const BONUS_END_SECONDS = 5;
 const BLACKOUT_SECONDS = 20;
+const BLACKOUT_INITIAL_SHAPES = 6;
+const BLACKOUT_REINFORCEMENT_SHAPES = 3;
 const KITE_LEVEL_SECONDS = 30;
 const KITE_LEVEL_RESPAWN_SECONDS = 6;
 const DIFFICULTIES = {
@@ -197,6 +199,7 @@ function newState() {
     bonusEndTimer: 0,
     specialLevel: null,
     blackoutTimer: 0,
+    blackoutReinforcementsPending: false,
     kiteLevelTimer: 0,
     pendingWave: null,
     resumeMode: "playing"
@@ -370,10 +373,11 @@ function startWaveIntro(special = null) {
   state.bonusWave = false;
   state.specialLevel = special;
   state.blackoutTimer = 0;
+  state.blackoutReinforcementsPending = special === "blackout";
   state.kiteLevelTimer = 0;
   state.pendingWave = {
     shapes: shapesForWave(state.wave),
-    count: maxShapesForWave(state.wave)
+    count: special === "blackout" ? BLACKOUT_INITIAL_SHAPES : maxShapesForWave(state.wave)
   };
   say(`Level ${state.displayLevel}: stand by`);
 }
@@ -387,16 +391,7 @@ function populatePendingWave() {
     state.blackoutTimer = BLACKOUT_SECONDS;
     say("Blackout surge");
   }
-  for (let i = 0; i < pending.count; i += 1) {
-    let x = rand(0, W);
-    let y = rand(0, H);
-    while (distWrap(x, y, state.ship.x, state.ship.y) < 210) {
-      x = rand(0, W);
-      y = rand(0, H);
-    }
-    const shape = i < pending.shapes.length ? pending.shapes[i] : pending.shapes[Math.floor(rand(0, pending.shapes.length))];
-    state.asteroids.push(makeAsteroid(x, y, 3, shape));
-  }
+  for (let i = 0; i < pending.count; i += 1) spawnWaveAsteroid(i, pending.shapes);
   spawnSolidStars();
   say(state.specialLevel === "blackout" ? "Blackout surge" : `Level ${state.displayLevel}: ${pending.count} vector shapes`);
   state.pendingWave = null;
@@ -413,6 +408,27 @@ function spawnSolidStars() {
     }
     state.asteroids.push(makeSolidStar(x, y));
   }
+}
+
+function spawnWaveAsteroid(index, shapes, clearance = 210) {
+  let x = rand(0, W);
+  let y = rand(0, H);
+  while (distWrap(x, y, state.ship.x, state.ship.y) < clearance) {
+    x = rand(0, W);
+    y = rand(0, H);
+  }
+  const shape = index < shapes.length ? shapes[index] : shapes[Math.floor(rand(0, shapes.length))];
+  state.asteroids.push(makeAsteroid(x, y, 3, shape));
+}
+
+function spawnBlackoutReinforcements() {
+  if (!state.blackoutReinforcementsPending) return;
+  state.blackoutReinforcementsPending = false;
+  const shapes = shapesForWave(state.wave);
+  for (let i = 0; i < BLACKOUT_REINFORCEMENT_SHAPES; i += 1) {
+    spawnWaveAsteroid(BLACKOUT_INITIAL_SHAPES + i, shapes, 190);
+  }
+  say("Blackout clear. More shapes incoming.");
 }
 
 function solidStarCountForLevel() {
@@ -453,6 +469,7 @@ function startBonusIntro() {
   state.bonusWave = true;
   state.specialLevel = "stars";
   state.blackoutTimer = 0;
+  state.blackoutReinforcementsPending = false;
   state.kiteLevelTimer = 0;
   state.bonusTimer = BONUS_PLAY_SECONDS;
   state.bonusScore = 0;
@@ -473,6 +490,7 @@ function startKiteLevel() {
   state.bonusWave = false;
   state.specialLevel = "kites";
   state.blackoutTimer = 0;
+  state.blackoutReinforcementsPending = false;
   state.kiteLevelTimer = KITE_LEVEL_SECONDS;
   state.bullets = [];
   state.asteroids = [];
@@ -643,7 +661,11 @@ function update(dt) {
     updateHud();
     return;
   }
-  if (state.blackoutTimer > 0) state.blackoutTimer = Math.max(0, state.blackoutTimer - dt);
+  if (state.blackoutTimer > 0) {
+    const previousBlackout = state.blackoutTimer;
+    state.blackoutTimer = Math.max(0, state.blackoutTimer - dt);
+    if (previousBlackout > 0 && state.blackoutTimer <= 0) spawnBlackoutReinforcements();
+  }
   updateShip(dt);
   updateBullets(dt);
   updateAsteroids(dt);
@@ -1298,6 +1320,7 @@ function updateWaveFlow() {
 }
 
 function levelClear() {
+  if (state.specialLevel === "blackout" && state.blackoutReinforcementsPending) return false;
   return state.asteroids.length === 0 && state.kites.length === 0 && state.ufos.length === 0;
 }
 
