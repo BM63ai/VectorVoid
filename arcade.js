@@ -1303,7 +1303,7 @@ function killShip() {
   state.shake = 16;
   state.lives -= 1;
   state.kites = [];
-  state.kiteCooldown = wasKiteLevel ? KITE_LEVEL_RESPAWN_SECONDS : kitesAllowed() && state.asteroids.length > 0 ? kiteCooldownSeconds() : Infinity;
+  state.kiteCooldown = wasKiteLevel ? 0 : kitesAllowed() && state.asteroids.length > 0 ? kiteCooldownSeconds() : Infinity;
   state.ship.dead = true;
   state.resumeMode = wasKiteLevel ? "kiteLevel" : state.bonusWave && state.bonusTimer > 0 ? "bonusPlaying" : "playing";
   state.mode = "respawn";
