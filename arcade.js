@@ -64,7 +64,7 @@ const BLACKOUT_SECONDS = 30;
 const BLACKOUT_INITIAL_SHAPES = 6;
 const BLACKOUT_REINFORCEMENT_SHAPES = 3;
 const KITE_LEVEL_SECONDS = 30;
-const KITE_LEVEL_RESPAWN_SECONDS = 6;
+const KITE_LEVEL_RESPAWN_SECONDS = 5;
 const DIFFICULTIES = {
   easy: {
     label: "Easy",
@@ -501,7 +501,7 @@ function startKiteLevel() {
   state.shieldCharges = SHIELDS_PER_LEVEL;
   state.shieldTime = 0;
   state.ship.inv = Math.max(state.ship.inv, 1.8);
-  say("Kite blackout");
+  say("Survive The Kites");
 }
 
 function startBonusPlay() {
@@ -694,7 +694,7 @@ function completeKiteLevel() {
   state.displayLevel += 1;
   state.wave += 1;
   state.ship.inv = Math.max(state.ship.inv, 1.6);
-  say("Kite level clear");
+  say("Survive The Kites complete");
   spawnWave();
 }
 
@@ -1574,7 +1574,7 @@ function draw() {
 }
 
 function blackoutActive() {
-  return running && (state.blackoutTimer > 0 || state.mode === "kiteLevel");
+  return running && state.blackoutTimer > 0;
 }
 
 function drawBlackoutField() {
@@ -1615,7 +1615,7 @@ function drawSpecialOverlay() {
   } else if (state.mode === "kiteLevel") {
     ctx.fillStyle = "#d9fbff";
     ctx.font = "900 34px Orbitron, Arial, sans-serif";
-    ctx.fillText(`KITE BLACKOUT ${Math.ceil(state.kiteLevelTimer)}s`, W / 2, 88);
+    ctx.fillText(`SURVIVE THE KITES ${Math.ceil(state.kiteLevelTimer)}s`, W / 2, 88);
   }
   ctx.restore();
 }
@@ -2068,7 +2068,7 @@ function statusText() {
   if (paused) return `${shapeCount} Paused.`;
   if (!running) return `${shapeCount} Press start.`;
   if (state.bonusWave) return bonusStatusText(shapeCount);
-  if (state.mode === "kiteLevel") return `Kite blackout ${Math.ceil(state.kiteLevelTimer)}s. ${kiteStatusText()} Shields ${state.shieldCharges}.`;
+  if (state.mode === "kiteLevel") return `Survive The Kites ${Math.ceil(state.kiteLevelTimer)}s. ${kiteStatusText()} Shields ${state.shieldCharges}.`;
   if (state.blackoutTimer > 0) return `${shapeCount} Blackout ${Math.ceil(state.blackoutTimer)}s. ${kiteStatusText()}`;
   const shield = state.shieldTime > 0 ? `Shield ${Math.ceil(state.shieldTime)}s.` : `Shields ${state.shieldCharges}.`;
   const extra = state.messageTime > 0 ? state.message : `${kiteStatusText()} ${shield}`;
@@ -2086,6 +2086,9 @@ function bonusStatusText(shapeCount) {
 function kiteStatusText() {
   if (!kitesAllowed()) return "Kites locked.";
   if (state.kites.length > 0) return `Kites active: ${state.kites.length}.`;
+  if (state.mode === "kiteLevel" && Number.isFinite(state.kiteCooldown)) {
+    return `Kites respawn: ${Math.max(0, Math.ceil(state.kiteCooldown))}s.`;
+  }
   if (state.asteroids.length === 0) return "Kites clear.";
   if (!Number.isFinite(state.kiteCooldown)) return "Kites incoming.";
   return `Kites respawn: ${Math.max(0, Math.ceil(state.kiteCooldown))}s.`;
