@@ -65,6 +65,7 @@ const BLACKOUT_INITIAL_SHAPES = 6;
 const BLACKOUT_REINFORCEMENT_SHAPES = 3;
 const KITE_LEVEL_SECONDS = 30;
 const KITE_LEVEL_RESPAWN_SECONDS = 3;
+const KITE_LEVEL_HARD_RESPAWN_SECONDS = 6;
 const KITE_LEVEL_END_SECONDS = 5;
 const KITE_LEVEL_SPEED_MULTIPLIER = 1.2;
 const KITE_LEVEL_RED_SCORE = 1500;
@@ -1181,8 +1182,12 @@ function spawnKites() {
       hitsLeft: 1
     });
   }
-  state.kiteCooldown = kiteOnly ? KITE_LEVEL_RESPAWN_SECONDS : Infinity;
+  state.kiteCooldown = kiteOnly ? kiteLevelRespawnSeconds() : Infinity;
   say("Kites incoming");
+}
+
+function kiteLevelRespawnSeconds() {
+  return difficulty === DIFFICULTIES.hard ? KITE_LEVEL_HARD_RESPAWN_SECONDS : KITE_LEVEL_RESPAWN_SECONDS;
 }
 
 function spawnRedKite() {
@@ -1365,7 +1370,8 @@ function updateWaveFlow() {
       endGame();
       return;
     }
-    state.ship = freshShip(state.ship.x, state.ship.y);
+    const kiteLevelRespawn = state.resumeMode === "kiteLevel";
+    state.ship = kiteLevelRespawn ? freshShip(W / 2, H / 2) : freshShip(state.ship.x, state.ship.y);
     state.mode = state.resumeMode || "playing";
     if (state.mode === "kiteLevel" && state.kites.length === 0) spawnKites();
     say("Ship ready");
