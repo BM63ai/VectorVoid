@@ -912,7 +912,7 @@ function updateBullets(dt) {
           playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(k.x, k.y, "#ffffff", 34, 290);
           state.kites.splice(ki, 1);
-          if (state.kites.length === 0) state.kiteCooldown = state.mode === "kiteLevel" ? KITE_LEVEL_RESPAWN_SECONDS : kiteCooldownSeconds();
+          if (state.kites.length === 0 && state.mode !== "kiteLevel") state.kiteCooldown = kiteCooldownSeconds();
           state.bullets.splice(bi, 1);
           hit = true;
           break;
@@ -1096,7 +1096,10 @@ function updateUfos(dt) {
 function updateKites(dt) {
   if (!kitesAllowed()) return;
   const kiteOnly = state.mode === "kiteLevel";
-  if ((state.asteroids.length > 0 || kiteOnly) && state.kites.length === 0) {
+  if (kiteOnly) {
+    state.kiteCooldown -= dt;
+    if (state.kiteCooldown <= 0) spawnKites();
+  } else if (state.asteroids.length > 0 && state.kites.length === 0) {
     state.kiteCooldown -= dt;
     if (state.kiteCooldown <= 0) spawnKites();
   }
@@ -1123,11 +1126,12 @@ function updateKites(dt) {
     }
   }
   state.kites = state.kites.filter((k) => !k.dead);
-  if (state.kites.length === 0 && state.kiteCooldown <= 0) state.kiteCooldown = kiteOnly ? KITE_LEVEL_RESPAWN_SECONDS : kiteCooldownSeconds();
+  if (!kiteOnly && state.kites.length === 0 && state.kiteCooldown <= 0) state.kiteCooldown = kiteCooldownSeconds();
 }
 
 function spawnKites() {
-  state.kites = [];
+  const kiteOnly = state.mode === "kiteLevel";
+  if (!kiteOnly) state.kites = [];
   const count = kiteSpawnCount();
   for (const point of kiteSpawnPoints(count)) {
     const { x, y } = point;
@@ -1144,7 +1148,7 @@ function spawnKites() {
       spin: rand(-0.8, 0.8)
     });
   }
-  state.kiteCooldown = Infinity;
+  state.kiteCooldown = kiteOnly ? KITE_LEVEL_RESPAWN_SECONDS : Infinity;
   say("Kites incoming");
 }
 
@@ -2085,10 +2089,11 @@ function bonusStatusText(shapeCount) {
 
 function kiteStatusText() {
   if (!kitesAllowed()) return "Kites locked.";
-  if (state.kites.length > 0) return `Kites active: ${state.kites.length}.`;
-  if (state.mode === "kiteLevel" && Number.isFinite(state.kiteCooldown)) {
-    return `Kites respawn: ${Math.max(0, Math.ceil(state.kiteCooldown))}s.`;
+  if (state.mode === "kiteLevel") {
+    const countdown = Math.max(0, Math.ceil(state.kiteCooldown));
+    return `Kites active: ${state.kites.length}. Next wave: ${countdown}s.`;
   }
+  if (state.kites.length > 0) return `Kites active: ${state.kites.length}.`;
   if (state.asteroids.length === 0) return "Kites clear.";
   if (!Number.isFinite(state.kiteCooldown)) return "Kites incoming.";
   return `Kites respawn: ${Math.max(0, Math.ceil(state.kiteCooldown))}s.`;
