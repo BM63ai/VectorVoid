@@ -103,7 +103,7 @@ const DIFFICULTIES = {
     extraStep: 20000,
     extraCap: 300000,
     saucers: "both",
-    kiteFirstDelay: 30,
+    kiteFirstDelay: 20,
     kiteCooldownEarly: 15,
     kiteCooldownLate: 15,
     kiteStartDisplayLevel: 1,
