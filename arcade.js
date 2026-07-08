@@ -65,6 +65,10 @@ const BLACKOUT_INITIAL_SHAPES = 6;
 const BLACKOUT_REINFORCEMENT_SHAPES = 3;
 const KITE_LEVEL_SECONDS = 30;
 const KITE_LEVEL_RESPAWN_SECONDS = 5;
+const KITE_LEVEL_END_SECONDS = 5;
+const KITE_LEVEL_SPEED_MULTIPLIER = 1.2;
+const KITE_LEVEL_RED_SCORE = 1500;
+const KITE_LEVEL_COMPLETION_BONUS = 3000;
 const DIFFICULTIES = {
   easy: {
     label: "Easy",
@@ -201,6 +205,8 @@ function newState() {
     blackoutTimer: 0,
     blackoutReinforcementsPending: false,
     kiteLevelTimer: 0,
+    kiteBonusScore: 0,
+    redKiteSpawned: false,
     pendingWave: null,
     resumeMode: "playing"
   };
@@ -492,6 +498,8 @@ function startKiteLevel() {
   state.blackoutTimer = 0;
   state.blackoutReinforcementsPending = false;
   state.kiteLevelTimer = KITE_LEVEL_SECONDS;
+  state.kiteBonusScore = 0;
+  state.redKiteSpawned = false;
   state.bullets = [];
   state.asteroids = [];
   state.ufos = [];
@@ -677,24 +685,36 @@ function update(dt) {
 }
 
 function updateKiteLevelFlow(dt) {
+  if (state.mode === "kiteComplete") {
+    if (state.modeTime >= KITE_LEVEL_END_SECONDS) finishKiteLevel();
+    return true;
+  }
   if (state.mode !== "kiteLevel") return false;
   updateShip(dt);
   updateBullets(dt);
   updateKites(dt);
   state.kiteLevelTimer = Math.max(0, state.kiteLevelTimer - dt);
+  if (!state.redKiteSpawned && state.kiteLevelTimer <= 15) spawnRedKite();
   if (state.kiteLevelTimer <= 0) completeKiteLevel();
   return true;
 }
 
 function completeKiteLevel() {
+  state.kiteBonusScore += KITE_LEVEL_COMPLETION_BONUS;
+  addScore(KITE_LEVEL_COMPLETION_BONUS);
+  state.mode = "kiteComplete";
+  state.modeTime = 0;
   state.bullets = [];
   state.kites = [];
   state.ufos = [];
+  say(`Kite bonus score ${state.kiteBonusScore}`);
+}
+
+function finishKiteLevel() {
   state.specialLevel = null;
   state.displayLevel += 1;
   state.wave += 1;
   state.ship.inv = Math.max(state.ship.inv, 1.6);
-  say("Survive The Kites complete");
   spawnWave();
 }
 
@@ -908,9 +928,19 @@ function updateBullets(dt) {
       for (let ki = state.kites.length - 1; ki >= 0; ki -= 1) {
         const k = state.kites[ki];
         if (distWrap(b.x, b.y, k.x, k.y) < k.r + b.r) {
-          addScore(350);
+          if (k.hitsLeft > 1) {
+            k.hitsLeft -= 1;
+            burst(k.x, k.y, k.color || "#ffffff", 12, 170);
+            playSound("asteroidSmall", () => playNoise(0.09, 0.09, 620), 0.42);
+            state.bullets.splice(bi, 1);
+            hit = true;
+            break;
+          }
+          const points = k.redKite ? KITE_LEVEL_RED_SCORE : 350;
+          addScore(points);
+          if (state.mode === "kiteLevel") state.kiteBonusScore += points;
           playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
-          burst(k.x, k.y, "#ffffff", 34, 290);
+          burst(k.x, k.y, k.color || "#ffffff", 34, 290);
           state.kites.splice(ki, 1);
           if (state.kites.length === 0 && state.mode !== "kiteLevel") state.kiteCooldown = kiteCooldownSeconds();
           state.bullets.splice(bi, 1);
@@ -1136,7 +1166,8 @@ function spawnKites() {
   for (const point of kiteSpawnPoints(count)) {
     const { x, y } = point;
     const angle = Math.atan2(state.ship.y - y, state.ship.x - x);
-    const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost;
+    const levelBoost = kiteOnly ? KITE_LEVEL_SPEED_MULTIPLIER : 1;
+    const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost * levelBoost;
     state.kites.push({
       x,
       y,
@@ -1145,11 +1176,34 @@ function spawnKites() {
       speed,
       r: 20,
       a: angle,
-      spin: rand(-0.8, 0.8)
+      spin: rand(-0.8, 0.8),
+      color: "#ffffff",
+      hitsLeft: 1
     });
   }
   state.kiteCooldown = kiteOnly ? KITE_LEVEL_RESPAWN_SECONDS : Infinity;
   say("Kites incoming");
+}
+
+function spawnRedKite() {
+  const point = kiteSpawnPoints(8)[Math.floor(rand(0, 8))];
+  const angle = Math.atan2(state.ship.y - point.y, state.ship.x - point.x);
+  const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost * KITE_LEVEL_SPEED_MULTIPLIER;
+  state.kites.push({
+    x: point.x,
+    y: point.y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    speed,
+    r: 22,
+    a: angle,
+    spin: rand(-0.8, 0.8),
+    color: "#ff354f",
+    redKite: true,
+    hitsLeft: 3
+  });
+  state.redKiteSpawned = true;
+  say("Red kite: 3 hits, 1500 points");
 }
 
 function kiteSpawnPoints(count) {
@@ -1620,6 +1674,14 @@ function drawSpecialOverlay() {
     ctx.fillStyle = "#d9fbff";
     ctx.font = "900 34px Orbitron, Arial, sans-serif";
     ctx.fillText(`SURVIVE THE KITES ${Math.ceil(state.kiteLevelTimer)}s`, W / 2, 88);
+  } else if (state.mode === "kiteComplete") {
+    ctx.strokeStyle = "#d9fbff";
+    ctx.lineWidth = 2;
+    ctx.font = "900 58px Orbitron, Arial, sans-serif";
+    ctx.strokeText(`BONUS SCORE ${state.kiteBonusScore}`, W / 2, H / 2 - 22);
+    ctx.fillStyle = "#ffd65a";
+    ctx.font = "900 24px Orbitron, Arial, sans-serif";
+    ctx.fillText("Next wave incoming", W / 2, H / 2 + 42);
   }
   ctx.restore();
 }
@@ -1893,11 +1955,11 @@ function drawAsteroids() {
 
 function drawKites() {
   ctx.save();
-  ctx.strokeStyle = "#ffffff";
-  ctx.shadowColor = "#ffffff";
   ctx.shadowBlur = 16;
   ctx.lineWidth = 3;
   for (const k of state.kites) {
+    ctx.strokeStyle = k.color || "#ffffff";
+    ctx.shadowColor = k.color || "#ffffff";
     drawWrapped(k, () => {
       ctx.save();
       ctx.translate(k.x, k.y);
@@ -2073,6 +2135,7 @@ function statusText() {
   if (!running) return `${shapeCount} Press start.`;
   if (state.bonusWave) return bonusStatusText(shapeCount);
   if (state.mode === "kiteLevel") return `Survive The Kites ${Math.ceil(state.kiteLevelTimer)}s. ${kiteStatusText()} Shields ${state.shieldCharges}.`;
+  if (state.mode === "kiteComplete") return `Survive The Kites bonus score: ${state.kiteBonusScore}.`;
   if (state.blackoutTimer > 0) return `${shapeCount} Blackout ${Math.ceil(state.blackoutTimer)}s. ${kiteStatusText()}`;
   const shield = state.shieldTime > 0 ? `Shield ${Math.ceil(state.shieldTime)}s.` : `Shields ${state.shieldCharges}.`;
   const extra = state.messageTime > 0 ? state.message : `${kiteStatusText()} ${shield}`;
