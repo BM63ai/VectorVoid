@@ -1,0 +1,62 @@
+name: Build KNULLI SDL2 Port
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ports/knulli-sdl2/**"
+      - ".github/workflows/build-knulli-sdl2.yml"
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: arm64
+            deb_arch: arm64
+            triplet: aarch64-linux-gnu
+            gcc_pkg: gcc-aarch64-linux-gnu
+          - label: armhf
+            deb_arch: armhf
+            triplet: arm-linux-gnueabihf
+            gcc_pkg: gcc-arm-linux-gnueabihf
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install cross compiler and SDL2
+        run: |
+          sudo dpkg --add-architecture ${{ matrix.deb_arch }}
+          sudo apt-get update
+          sudo apt-get install -y zip pkg-config ${{ matrix.gcc_pkg }} libsdl2-dev:${{ matrix.deb_arch }}
+
+      - name: Build VectorVoid
+        working-directory: ports/knulli-sdl2/VectorVoid
+        env:
+          PKG_CONFIG_LIBDIR: /usr/lib/${{ matrix.triplet }}/pkgconfig:/usr/share/pkgconfig
+        run: |
+          make clean
+          make CC=${{ matrix.triplet }}-gcc SDL_CFLAGS="$(pkg-config --cflags sdl2)" SDL_LIBS="$(pkg-config --libs sdl2)"
+          file VectorVoid
+          ${{ matrix.triplet }}-strip VectorVoid
+
+      - name: Prepare KNULLI package
+        run: |
+          rm -rf package
+          mkdir -p package/VectorVoid/data
+          cp ports/knulli-sdl2/VectorVoid.sh package/VectorVoid.sh
+          cp ports/knulli-sdl2/VectorVoid/VectorVoid package/VectorVoid/VectorVoid
+          cp ports/knulli-sdl2/README.md package/README.md
+          chmod +x package/VectorVoid.sh package/VectorVoid/VectorVoid
+          cd package
+          zip -r ../VectorVoid-KNULLI-SDL2-${{ matrix.label }}.zip VectorVoid.sh VectorVoid README.md
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: VectorVoid-KNULLI-SDL2-${{ matrix.label }}
+          path: VectorVoid-KNULLI-SDL2-${{ matrix.label }}.zip
