@@ -2,22 +2,22 @@
 
 This is a native SDL2 version of Vector Void intended for KNULLI / RG40XX ports.
 
-It does not use Love2D, SDL_image, SDL_mixer, or SDL_ttf. Graphics are drawn as vectors and sounds are synthesized through SDL2 audio, so the only required library is SDL2.
+This full build uses SDL2, SDL2_image, and SDL2_mixer so it can show the real PNG logo and play the OGG sound effects from the browser version. It keeps synthesized audio fallbacks in code, but the packaged build expects the SDL image/mixer runtime libraries to exist on KNULLI.
 
 ## GitHub build
 
-The repo workflow **Build KNULLI SDL2 Port** builds two packages:
+The repo workflow **Build KNULLI SDL2 Port** builds one package:
 
-- `VectorVoid-KNULLI-SDL2-arm64.zip`
-- `VectorVoid-KNULLI-SDL2-armhf.zip`
+- `VectorVoid-KNULLI-SDL2-arm64-full.zip`
 
-Try `arm64` first on RG40XX/KNULLI. If it does not launch, try `armhf`.
+Use only the `arm64-full` package on RG40XX/KNULLI. The old `armhf` build was removed because it hung the handheld.
 
 ## Target install layout
 
 ```text
 /roms/ports/VectorVoid.sh
 /roms/ports/VectorVoid/VectorVoid
+/roms/ports/VectorVoid/assets/
 /roms/ports/VectorVoid/data/
 ```
 

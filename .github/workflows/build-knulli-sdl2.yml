@@ -9,18 +9,8 @@ on:
 
 jobs:
   build:
-    name: Build ${{ matrix.label }}
+    name: Build arm64 full
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: arm64
-            platform: arm64
-            image: arm64v8/debian:bullseye
-          - label: armhf
-            platform: arm/v7
-            image: arm32v7/debian:bullseye
 
     steps:
       - name: Checkout
@@ -29,13 +19,13 @@ jobs:
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
-      - name: Build VectorVoid in ARM container
+      - name: Build VectorVoid in ARM64 container
         run: |
-          docker run --rm --platform linux/${{ matrix.platform }} \
+          docker run --rm --platform linux/arm64 \
             -v "$PWD:/work" \
             -w /work \
-            ${{ matrix.image }} \
-            bash -lc "apt-get update && apt-get install -y build-essential libsdl2-dev zip file && cd ports/knulli-sdl2/VectorVoid && make clean && make && file VectorVoid && strip VectorVoid"
+            arm64v8/debian:bullseye \
+            bash -lc "apt-get update && apt-get install -y build-essential pkg-config libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev zip file && cd ports/knulli-sdl2/VectorVoid && make clean && make && file VectorVoid && strip VectorVoid"
 
       - name: Prepare KNULLI package
         run: |
@@ -43,13 +33,14 @@ jobs:
           mkdir -p package/VectorVoid/data
           cp ports/knulli-sdl2/VectorVoid.sh package/VectorVoid.sh
           cp ports/knulli-sdl2/VectorVoid/VectorVoid package/VectorVoid/VectorVoid
+          cp -r ports/knulli-sdl2/VectorVoid/assets package/VectorVoid/assets
           cp ports/knulli-sdl2/README.md package/README.md
           chmod +x package/VectorVoid.sh package/VectorVoid/VectorVoid
           cd package
-          zip -r ../VectorVoid-KNULLI-SDL2-${{ matrix.label }}.zip VectorVoid.sh VectorVoid README.md
+          zip -r ../VectorVoid-KNULLI-SDL2-arm64-full.zip VectorVoid.sh VectorVoid README.md
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: VectorVoid-KNULLI-SDL2-${{ matrix.label }}
-          path: VectorVoid-KNULLI-SDL2-${{ matrix.label }}.zip
+          name: VectorVoid-KNULLI-SDL2-arm64-full
+          path: VectorVoid-KNULLI-SDL2-arm64-full.zip

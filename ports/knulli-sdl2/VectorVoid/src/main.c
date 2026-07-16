@@ -1,4 +1,6 @@
 #include <SDL2/SDL.h>
+#include <SDL2/SDL_image.h>
+#include <SDL2/SDL_mixer.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -33,6 +35,8 @@ static SDL_Renderer *ren;
 static SDL_AudioDeviceID audio_dev;
 static SDL_GameController *controller;
 static SDL_Joystick *joy;
+static SDL_Texture *logo_tex;
+static Mix_Chunk *snd_fire, *snd_boom, *snd_ship, *snd_ufo, *snd_hyper, *snd_extra, *snd_hit, *snd_thrust;
 static Mode mode = MENU;
 static Difficulty difficulty = EASY;
 static Ship ship;
@@ -62,6 +66,15 @@ static void wrapf(float *x, float *y){ if(*x<0)*x+=W; if(*x>W)*x-=W; if(*y<0)*y+
 
 static void setc(SDL_Color c, int a){ SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, a); }
 static void linef(float x1,float y1,float x2,float y2){ SDL_RenderDrawLineF(ren,x1,y1,x2,y2); }
+static void glow_line(float x1,float y1,float x2,float y2,SDL_Color c){
+  setc(c, 32);
+  SDL_RenderDrawLineF(ren,x1-2,y1,x2-2,y2);
+  SDL_RenderDrawLineF(ren,x1+2,y1,x2+2,y2);
+  SDL_RenderDrawLineF(ren,x1,y1-2,x2,y2-2);
+  SDL_RenderDrawLineF(ren,x1,y1+2,x2,y2+2);
+  setc(c, 255);
+  SDL_RenderDrawLineF(ren,x1,y1,x2,y2);
+}
 
 static void audio_tone(float freq, float seconds, float vol){
   if(!audio_dev) return;
@@ -90,10 +103,33 @@ static void audio_noise(float seconds, float vol){
   free(buf);
 }
 
-static void play_fire(void){ audio_tone(680,0.055f,0.18f); }
-static void play_boom(void){ audio_noise(0.18f,0.26f); }
-static void play_hyper(void){ audio_tone(160,0.16f,0.2f); }
-static void play_extra(void){ audio_tone(920,0.16f,0.18f); }
+static void chunk(Mix_Chunk *c, int vol){ if(c){ Mix_VolumeChunk(c, vol); Mix_PlayChannel(-1, c, 0); } }
+static void play_fire(void){ if(snd_fire) chunk(snd_fire, 68); else audio_tone(680,0.055f,0.18f); }
+static void play_boom(void){ if(snd_boom) chunk(snd_boom, 86); else audio_noise(0.18f,0.26f); }
+static void play_ship(void){ if(snd_ship) chunk(snd_ship, 96); else audio_noise(0.24f,0.28f); }
+static void play_ufo(void){ if(snd_ufo) chunk(snd_ufo, 84); else audio_noise(0.16f,0.22f); }
+static void play_hyper(void){ if(snd_hyper) chunk(snd_hyper, 78); else audio_tone(160,0.16f,0.2f); }
+static void play_extra(void){ if(snd_extra) chunk(snd_extra, 88); else audio_tone(920,0.16f,0.18f); }
+static void play_hit(void){ if(snd_hit) chunk(snd_hit, 68); else audio_noise(0.06f,0.16f); }
+static void play_thrust(void){ if(snd_thrust) chunk(snd_thrust, 20); else audio_tone(90,0.025f,0.035f); }
+
+static void load_assets(void){
+  logo_tex = IMG_LoadTexture(ren, "assets/images/vector-void-logo-new.png");
+  snd_fire = Mix_LoadWAV("assets/sounds/laserRetro_000.ogg");
+  snd_boom = Mix_LoadWAV("assets/sounds/explosionCrunch_000.ogg");
+  snd_ship = Mix_LoadWAV("assets/sounds/explosionCrunch_003.ogg");
+  snd_ufo = Mix_LoadWAV("assets/sounds/lowFrequency_explosion_000.ogg");
+  snd_hyper = Mix_LoadWAV("assets/sounds/forceField_000.ogg");
+  snd_extra = Mix_LoadWAV("assets/sounds/computerNoise_001.ogg");
+  snd_hit = Mix_LoadWAV("assets/sounds/impactMetal_000.ogg");
+  snd_thrust = Mix_LoadWAV("assets/sounds/thrusterFire_000.ogg");
+}
+
+static void free_assets(void){
+  if(logo_tex) SDL_DestroyTexture(logo_tex);
+  Mix_FreeChunk(snd_fire); Mix_FreeChunk(snd_boom); Mix_FreeChunk(snd_ship); Mix_FreeChunk(snd_ufo);
+  Mix_FreeChunk(snd_hyper); Mix_FreeChunk(snd_extra); Mix_FreeChunk(snd_hit); Mix_FreeChunk(snd_thrust);
+}
 
 static bool button_down(SDL_GameControllerButton btn, int fallback_a, int fallback_b){
   if(controller && SDL_GameControllerGetButton(controller, btn)) return true;
@@ -330,7 +366,7 @@ static void game_over(void){
 
 static void kill_ship(void){
   if(ship.inv>0 || ship.shield>0) return;
-  add_particle(ship.x,ship.y,C_WHITE,30); play_boom();
+  add_particle(ship.x,ship.y,C_WHITE,30); play_ship();
   lives--; kite_count=0;
   if(lives<0){ game_over(); return; }
   bool center = mode==KITE_LEVEL;
@@ -363,7 +399,7 @@ static void update_game(float dt){
   }
   ship.a += turn*4.1f*dt;
   bool thrust=ks[SDL_SCANCODE_W] || button_down(SDL_CONTROLLER_BUTTON_A, 0, 3);
-  if(thrust){ ship.vx+=cosf(ship.a)*210*dt; ship.vy+=sinf(ship.a)*210*dt; audio_tone(90,0.025f,0.035f); }
+  if(thrust){ ship.vx+=cosf(ship.a)*210*dt; ship.vy+=sinf(ship.a)*210*dt; play_thrust(); }
   float sp=sqrtf(ship.vx*ship.vx+ship.vy*ship.vy); if(sp>235){ship.vx=ship.vx/sp*235; ship.vy=ship.vy/sp*235;}
   ship.x+=ship.vx*dt; ship.y+=ship.vy*dt; ship.vx*=0.995f; ship.vy*=0.995f; ship.inv=fmaxf(0,ship.inv-dt); ship.shield=fmaxf(0,ship.shield-dt); wrapf(&ship.x,&ship.y);
 
@@ -382,7 +418,7 @@ static void update_game(float dt){
   if(mode==PLAYING||mode==BLACKOUT){ saucer_timer-=dt; if(saucer_timer<=0) spawn_saucer(); }
   for(int i=saucer_count-1;i>=0;i--){ Saucer *u=&saucers[i]; u->x+=u->vx*dt; u->y+=u->vy*dt; u->fire-=dt; if(u->fire<=0 && enemy_bullet_count<MAX_BULLETS){ float a=u->small?atan2f(ship.y-u->y,ship.x-u->x)+frandf(-.25f,.25f):frandf(0,TAU); enemy_bullets[enemy_bullet_count++]=(Bullet){u->x,u->y,cosf(a)*230,sinf(a)*230,1.4f,3}; u->fire=u->small?frandf(1,1.7f):frandf(1.5f,2.3f); } if(u->x<-60||u->x>W+60) saucers[i]=saucers[--saucer_count]; else if(distf(u->x,u->y,ship.x,ship.y)<u->r+10){ add_particle(u->x,u->y,C_RED,18); saucers[i]=saucers[--saucer_count]; if(ship.shield<=0) kill_ship(); } }
 
-  for(int bi=bullet_count-1;bi>=0;bi--){ bool used=false; Bullet b=bullets[bi]; for(int i=shape_count-1;i>=0&&!used;i--){ Shape *s=&shapes[i]; if(distf(b.x,b.y,s->x,s->y)<b.r+s->r){ if(s->solid && --s->hits>0){ s->color=shape_color(irand(0,6),true); } else break_shape(i,true); bullets[bi]=bullets[--bullet_count]; used=true; } } for(int i=kite_count-1;i>=0&&!used;i--){ Kite *k=&kites[i]; if(distf(b.x,b.y,k->x,k->y)<b.r+k->r){ if(--k->hits<=0){ int pts=k->red?1500:350; add_score(pts); if(mode==KITE_LEVEL) kite_bonus+=pts; add_particle(k->x,k->y,k->red?C_RED:C_WHITE,14); kites[i]=kites[--kite_count]; play_boom(); } bullets[bi]=bullets[--bullet_count]; used=true; } } for(int i=saucer_count-1;i>=0&&!used;i--){ Saucer *u=&saucers[i]; if(distf(b.x,b.y,u->x,u->y)<b.r+u->r){ add_score(u->small?750:250); add_particle(u->x,u->y,C_RED,18); saucers[i]=saucers[--saucer_count]; bullets[bi]=bullets[--bullet_count]; used=true; play_boom(); } } }
+  for(int bi=bullet_count-1;bi>=0;bi--){ bool used=false; Bullet b=bullets[bi]; for(int i=shape_count-1;i>=0&&!used;i--){ Shape *s=&shapes[i]; if(distf(b.x,b.y,s->x,s->y)<b.r+s->r){ if(s->solid && --s->hits>0){ s->color=shape_color(irand(0,6),true); play_hit(); } else break_shape(i,true); bullets[bi]=bullets[--bullet_count]; used=true; } } for(int i=kite_count-1;i>=0&&!used;i--){ Kite *k=&kites[i]; if(distf(b.x,b.y,k->x,k->y)<b.r+k->r){ if(--k->hits<=0){ int pts=k->red?1500:350; add_score(pts); if(mode==KITE_LEVEL) kite_bonus+=pts; add_particle(k->x,k->y,k->red?C_RED:C_WHITE,14); kites[i]=kites[--kite_count]; play_boom(); } else play_hit(); bullets[bi]=bullets[--bullet_count]; used=true; } } for(int i=saucer_count-1;i>=0&&!used;i--){ Saucer *u=&saucers[i]; if(distf(b.x,b.y,u->x,u->y)<b.r+u->r){ add_score(u->small?750:250); add_particle(u->x,u->y,C_RED,18); saucers[i]=saucers[--saucer_count]; bullets[bi]=bullets[--bullet_count]; used=true; play_ufo(); } } }
 
   for(int i=particle_count-1;i>=0;i--){ particles[i].x+=particles[i].vx*dt; particles[i].y+=particles[i].vy*dt; particles[i].life-=dt; if(particles[i].life<=0) particles[i]=particles[--particle_count]; }
   if(mode==PLAYING && shape_count==0 && kite_count==0 && saucer_count==0) next_level();
@@ -390,12 +426,12 @@ static void update_game(float dt){
 
 static void draw_poly(float x,float y,float r,float a,int sides,SDL_Color c){
   setc(c,240); float px=0,py=0,fx=0,fy=0;
-  for(int i=0;i<sides;i++){ float an=a-1.5708f+(float)i/sides*TAU, nx=x+cosf(an)*r, ny=y+sinf(an)*r; if(i)linef(px,py,nx,ny); else {fx=nx;fy=ny;} px=nx;py=ny; } linef(px,py,fx,fy);
+  for(int i=0;i<sides;i++){ float an=a-1.5708f+(float)i/sides*TAU, nx=x+cosf(an)*r, ny=y+sinf(an)*r; if(i)glow_line(px,py,nx,ny,c); else {fx=nx;fy=ny;} px=nx;py=ny; } glow_line(px,py,fx,fy,c);
 }
 
 static void draw_star_shape(float x,float y,float r,float a,SDL_Color c){
   setc(c,240); float px=0,py=0,fx=0,fy=0;
-  for(int i=0;i<10;i++){ float rr=i%2?r*.45f:r, an=a-1.5708f+(float)i/10*TAU, nx=x+cosf(an)*rr, ny=y+sinf(an)*rr; if(i)linef(px,py,nx,ny); else{fx=nx;fy=ny;} px=nx;py=ny; } linef(px,py,fx,fy);
+  for(int i=0;i<10;i++){ float rr=i%2?r*.45f:r, an=a-1.5708f+(float)i/10*TAU, nx=x+cosf(an)*rr, ny=y+sinf(an)*rr; if(i)glow_line(px,py,nx,ny,c); else{fx=nx;fy=ny;} px=nx;py=ny; } glow_line(px,py,fx,fy,c);
 }
 
 static bool visible_blackout(float x,float y){ return mode!=BLACKOUT || distf(x,y,ship.x,ship.y)<145; }
@@ -425,13 +461,19 @@ static void draw_game(void){
 static void draw_menu(void){
   draw_game();
   SDL_SetRenderDrawColor(ren,0,0,0,170); SDL_Rect r={0,0,W,H}; SDL_RenderFillRect(ren,&r);
-  text_center("VECTOR VOID",100,7,C_CYAN);
+  if(logo_tex){
+    SDL_SetTextureAlphaMod(logo_tex, 238);
+    SDL_Rect dst={170,42,300,225};
+    SDL_RenderCopy(ren, logo_tex, NULL, &dst);
+  } else {
+    text_center("VECTOR VOID",100,7,C_CYAN);
+  }
   char buf[96]; snprintf(buf,sizeof(buf),"HIGH SCORE %d",highs[0].score); text_center(buf,40,3,C_CYAN);
   const char *d=difficulty==EASY?"EASY":(difficulty==MED?"MED":"HARD");
   snprintf(buf,sizeof(buf),"< %s >",d); text_center(buf,245,3,C_YELLOW);
-  text_center("A OR SPACE START",300,2,C_WHITE);
+  text_center("START OR SPACE START",300,2,C_WHITE);
   text_center("SELECT CHANGES LEVEL",326,2,C_CYAN);
-  text_center("A FIRE  B THRUST  X SHIELD  Y HYPER",352,2,C_CYAN);
+  text_center("B FIRE  A THRUST  Y SHIELD  X HYPER",352,2,C_CYAN);
   snprintf(buf,sizeof(buf),"1 %s %d   2 %s %d   3 %s %d",highs[0].name,highs[0].score,highs[1].name,highs[1].score,highs[2].name,highs[2].score); text_center(buf,440,2,C_CYAN);
 }
 
@@ -496,8 +538,14 @@ int main(int argc, char **argv){
   ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
   SDL_RenderSetLogicalSize(ren,W,H);
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-  SDL_AudioSpec want={0}, got={0}; want.freq=48000; want.format=AUDIO_F32SYS; want.channels=1; want.samples=1024;
-  audio_dev=SDL_OpenAudioDevice(NULL,0,&want,&got,0); if(audio_dev) SDL_PauseAudioDevice(audio_dev,0);
+  IMG_Init(IMG_INIT_PNG);
+  if(Mix_OpenAudio(48000, MIX_DEFAULT_FORMAT, 2, 1024) == 0){
+    Mix_AllocateChannels(16);
+  } else {
+    SDL_AudioSpec want={0}, got={0}; want.freq=48000; want.format=AUDIO_F32SYS; want.channels=1; want.samples=1024;
+    audio_dev=SDL_OpenAudioDevice(NULL,0,&want,&got,0); if(audio_dev) SDL_PauseAudioDevice(audio_dev,0);
+  }
+  load_assets();
   SDL_JoystickEventState(SDL_ENABLE);
   SDL_GameControllerEventState(SDL_ENABLE);
   if(SDL_NumJoysticks()>0){
@@ -519,6 +567,9 @@ int main(int argc, char **argv){
     SDL_RenderPresent(ren);
   }
   if(audio_dev) SDL_CloseAudioDevice(audio_dev);
+  free_assets();
+  Mix_CloseAudio();
+  IMG_Quit();
   if(controller) SDL_GameControllerClose(controller);
   else if(joy) SDL_JoystickClose(joy);
   SDL_Quit();
