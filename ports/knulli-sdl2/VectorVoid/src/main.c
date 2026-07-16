@@ -31,6 +31,7 @@ typedef enum { EASY, MED, HARD } Difficulty;
 static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_AudioDeviceID audio_dev;
+static SDL_GameController *controller;
 static SDL_Joystick *joy;
 static Mode mode = MENU;
 static Difficulty difficulty = EASY;
@@ -93,6 +94,44 @@ static void play_fire(void){ audio_tone(680,0.055f,0.18f); }
 static void play_boom(void){ audio_noise(0.18f,0.26f); }
 static void play_hyper(void){ audio_tone(160,0.16f,0.2f); }
 static void play_extra(void){ audio_tone(920,0.16f,0.18f); }
+
+static bool button_down(SDL_GameControllerButton btn, int fallback_a, int fallback_b){
+  if(controller && SDL_GameControllerGetButton(controller, btn)) return true;
+  if(joy){
+    if(fallback_a >= 0 && SDL_JoystickGetButton(joy, fallback_a)) return true;
+    if(fallback_b >= 0 && SDL_JoystickGetButton(joy, fallback_b)) return true;
+  }
+  return false;
+}
+
+static bool pad_left(void){
+  if(controller && SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) return true;
+  if(controller && SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX) < -9000) return true;
+  if(joy){
+    if(SDL_JoystickGetAxis(joy, 0) < -9000) return true;
+    if(SDL_JoystickNumHats(joy) > 0 && (SDL_JoystickGetHat(joy, 0) & SDL_HAT_LEFT)) return true;
+    if(SDL_JoystickGetButton(joy, 13)) return true;
+  }
+  return false;
+}
+
+static bool pad_right(void){
+  if(controller && SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) return true;
+  if(controller && SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX) > 9000) return true;
+  if(joy){
+    if(SDL_JoystickGetAxis(joy, 0) > 9000) return true;
+    if(SDL_JoystickNumHats(joy) > 0 && (SDL_JoystickGetHat(joy, 0) & SDL_HAT_RIGHT)) return true;
+    if(SDL_JoystickGetButton(joy, 14)) return true;
+  }
+  return false;
+}
+
+static bool is_fire_button(int raw){ return raw == 1; }
+static bool is_thrust_button(int raw){ return raw == 0 || raw == 3; }
+static bool is_shield_button(int raw){ return raw == 2 || raw == 4; }
+static bool is_hyper_button(int raw){ return raw == 6; }
+static bool is_select_button(int raw){ return raw == 8 || raw == 10 || raw == 11; }
+static bool is_start_button(int raw){ return raw == 7 || raw == 9 || raw == 12; }
 
 static const unsigned char font5x7[37][7] = {
   {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E},{0x04,0x0C,0x04,0x04,0x04,0x04,0x0E},{0x0E,0x11,0x01,0x02,0x04,0x08,0x1F},{0x1F,0x02,0x04,0x02,0x01,0x11,0x0E},
@@ -313,14 +352,17 @@ static void break_shape(int idx, bool award){
 static void update_game(float dt){
   const Uint8 *ks=SDL_GetKeyboardState(NULL);
   float turn=(ks[SDL_SCANCODE_RIGHT]?1:0)-(ks[SDL_SCANCODE_LEFT]?1:0);
-  if(joy){
+  if(pad_left()) turn -= 1.0f;
+  if(pad_right()) turn += 1.0f;
+  if(controller){
+    float ax=SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX)/32767.0f;
+    if(fabsf(ax)>0.25f) turn+=ax;
+  } else if(joy) {
     float ax=SDL_JoystickGetAxis(joy,0)/32767.0f;
     if(fabsf(ax)>0.25f) turn+=ax;
-    if(SDL_JoystickGetButton(joy, 13)) turn -= 1.0f;
-    if(SDL_JoystickGetButton(joy, 14)) turn += 1.0f;
   }
   ship.a += turn*4.1f*dt;
-  bool thrust=ks[SDL_SCANCODE_W] || (joy && SDL_JoystickGetButton(joy, 1));
+  bool thrust=ks[SDL_SCANCODE_W] || button_down(SDL_CONTROLLER_BUTTON_A, 0, 3);
   if(thrust){ ship.vx+=cosf(ship.a)*210*dt; ship.vy+=sinf(ship.a)*210*dt; audio_tone(90,0.025f,0.035f); }
   float sp=sqrtf(ship.vx*ship.vx+ship.vy*ship.vy); if(sp>235){ship.vx=ship.vx/sp*235; ship.vy=ship.vy/sp*235;}
   ship.x+=ship.vx*dt; ship.y+=ship.vy*dt; ship.vx*=0.995f; ship.vy*=0.995f; ship.inv=fmaxf(0,ship.inv-dt); ship.shield=fmaxf(0,ship.shield-dt); wrapf(&ship.x,&ship.y);
@@ -420,10 +462,30 @@ static void handle_event(SDL_Event *e, bool *running){
     else { if(k==SDLK_SPACE) fire(); else if(k==SDLK_x) shield(); else if(k==SDLK_DOWN||k==SDLK_RCTRL) hyperspace(); else if(k==SDLK_p) paused=!paused; else if(k==SDLK_e) mode=MENU; }
   }
   if(e->type==SDL_JOYBUTTONDOWN){
+    if(controller) return;
     int b=e->jbutton.button;
-    if(mode==MENU){ if(b==0||b==7) start_game(0); else if(b==6) difficulty=(difficulty+1)%3; }
-    else if(mode==GAME_OVER){ if(entry_pos>=0){ if(b==0) submit_score(); else if(b==1 && strlen(entry_name)>0) entry_name[strlen(entry_name)-1]=0; } else if(b==0||b==7) mode=MENU; }
-    else { if(b==0) fire(); else if(b==2) shield(); else if(b==3) hyperspace(); else if(b==7) paused=!paused; }
+    if(mode==MENU){ if(is_start_button(b)) start_game(0); else if(is_select_button(b)) difficulty=(difficulty+1)%3; }
+    else if(mode==GAME_OVER){ if(entry_pos>=0){ if(is_fire_button(b)) submit_score(); else if(is_thrust_button(b) && strlen(entry_name)>0) entry_name[strlen(entry_name)-1]=0; } else if(is_fire_button(b)||is_start_button(b)) mode=MENU; }
+    else { if(is_fire_button(b)) fire(); else if(is_shield_button(b)) shield(); else if(is_hyper_button(b)) hyperspace(); else if(is_start_button(b)) paused=!paused; }
+  }
+  if(e->type==SDL_CONTROLLERBUTTONDOWN){
+    SDL_GameControllerButton b=(SDL_GameControllerButton)e->cbutton.button;
+    if(mode==MENU){
+      if(b==SDL_CONTROLLER_BUTTON_START) start_game(0);
+      else if(b==SDL_CONTROLLER_BUTTON_BACK) difficulty=(difficulty+1)%3;
+    } else if(mode==GAME_OVER){
+      if(entry_pos>=0){
+        if(b==SDL_CONTROLLER_BUTTON_B) submit_score();
+        else if(b==SDL_CONTROLLER_BUTTON_A && strlen(entry_name)>0) entry_name[strlen(entry_name)-1]=0;
+      } else if(b==SDL_CONTROLLER_BUTTON_B || b==SDL_CONTROLLER_BUTTON_START) {
+        mode=MENU;
+      }
+    } else {
+      if(b==SDL_CONTROLLER_BUTTON_B) fire();
+      else if(b==SDL_CONTROLLER_BUTTON_Y) shield();
+      else if(b==SDL_CONTROLLER_BUTTON_X) hyperspace();
+      else if(b==SDL_CONTROLLER_BUTTON_START) paused=!paused;
+    }
   }
 }
 
@@ -436,7 +498,15 @@ int main(int argc, char **argv){
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
   SDL_AudioSpec want={0}, got={0}; want.freq=48000; want.format=AUDIO_F32SYS; want.channels=1; want.samples=1024;
   audio_dev=SDL_OpenAudioDevice(NULL,0,&want,&got,0); if(audio_dev) SDL_PauseAudioDevice(audio_dev,0);
-  SDL_JoystickEventState(SDL_ENABLE); if(SDL_NumJoysticks()>0) joy = SDL_JoystickOpen(0);
+  SDL_JoystickEventState(SDL_ENABLE);
+  SDL_GameControllerEventState(SDL_ENABLE);
+  if(SDL_NumJoysticks()>0){
+    if(SDL_IsGameController(0)){
+      controller = SDL_GameControllerOpen(0);
+      if(controller) joy = SDL_GameControllerGetJoystick(controller);
+    }
+    if(!joy) joy = SDL_JoystickOpen(0);
+  }
   load_scores(); build_stars(); ship=fresh_ship(true); start_game(0); mode=MENU;
   bool running=true; Uint32 last=SDL_GetTicks();
   while(running){
@@ -449,7 +519,8 @@ int main(int argc, char **argv){
     SDL_RenderPresent(ren);
   }
   if(audio_dev) SDL_CloseAudioDevice(audio_dev);
-  if(joy) SDL_JoystickClose(joy);
+  if(controller) SDL_GameControllerClose(controller);
+  else if(joy) SDL_JoystickClose(joy);
   SDL_Quit();
   return 0;
 }

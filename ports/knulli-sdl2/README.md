@@ -37,10 +37,10 @@ Then launch **VectorVoid** from Ports.
 ## Controls
 
 - D-pad / left stick: rotate
-- A: fire / start / confirm high score
-- B: delete high-score letter
-- X: shield
-- Y: hyperspace
+- B: fire / confirm high score
+- A: thrust / delete high-score letter
+- Y: shield
+- X: hyperspace
 - Select: change difficulty on menu
 - Start: start / pause
 
