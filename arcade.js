@@ -158,6 +158,12 @@ let audioEnabled = false;
 let soundBank = {};
 let shipThrustAudio = null;
 let spaceCraftAudio = null;
+let shipThrustLoopActive = false;
+let shipThrustFadeFrame = 0;
+let spaceCraftLoopActive = false;
+let spaceCraftLoopAudios = [];
+let spaceCraftLoopIndex = 0;
+let spaceCraftLoopTimer = 0;
 let highScores = readStoredHighScores();
 let pendingHighScore = null;
 let difficulty = DIFFICULTIES[localStorage.getItem("vectorVoidDifficulty") || "easy"] || DIFFICULTIES.easy;
@@ -2221,8 +2227,12 @@ function loadSoundBank() {
   }
   spaceCraftAudio = soundBank.spaceCraft;
   if (spaceCraftAudio) {
-    spaceCraftAudio.loop = true;
     spaceCraftAudio.volume = 0.34;
+    spaceCraftLoopAudios = [spaceCraftAudio, spaceCraftAudio.cloneNode()];
+    for (const audio of spaceCraftLoopAudios) {
+      audio.preload = "auto";
+      audio.volume = 0.34;
+    }
   }
 }
 
@@ -2292,16 +2302,41 @@ function playNoise(duration, volume, cutoff) {
 function setSpaceCraftLoop(active) {
   if (!audioEnabled && !active) return;
   loadSoundBank();
-  if (spaceCraftAudio) {
-    if (active) {
-      spaceCraftAudio.volume = 0.34;
-      const playPromise = spaceCraftAudio.play();
-      if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
-    } else {
-      spaceCraftAudio.pause();
-      spaceCraftAudio.currentTime = 0;
+  if (!spaceCraftLoopAudios.length) return;
+  if (active) {
+    if (spaceCraftLoopActive) return;
+    spaceCraftLoopActive = true;
+    spaceCraftLoopIndex = 0;
+    playSpaceCraftLoopSegment();
+  } else {
+    spaceCraftLoopActive = false;
+    clearTimeout(spaceCraftLoopTimer);
+    spaceCraftLoopTimer = 0;
+    for (const audio of spaceCraftLoopAudios) {
+      audio.pause();
+      audio.currentTime = 0;
     }
   }
+}
+
+function playSpaceCraftLoopSegment() {
+  if (!spaceCraftLoopActive || !spaceCraftLoopAudios.length) return;
+  const audio = spaceCraftLoopAudios[spaceCraftLoopIndex % spaceCraftLoopAudios.length];
+  spaceCraftLoopIndex += 1;
+  audio.pause();
+  audio.currentTime = 0;
+  audio.volume = 0.34;
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+  const scheduleNext = () => {
+    if (!spaceCraftLoopActive) return;
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1.2;
+    const lead = Math.min(0.12, duration * 0.18);
+    clearTimeout(spaceCraftLoopTimer);
+    spaceCraftLoopTimer = setTimeout(playSpaceCraftLoopSegment, Math.max(80, (duration - lead) * 1000));
+  };
+  if (Number.isFinite(audio.duration) && audio.duration > 0) scheduleNext();
+  else audio.addEventListener("loadedmetadata", scheduleNext, { once: true });
 }
 
 function setShipThrustLoop(active) {
@@ -2309,13 +2344,41 @@ function setShipThrustLoop(active) {
   loadSoundBank();
   if (!shipThrustAudio) return;
   if (active) {
+    if (shipThrustLoopActive) return;
+    shipThrustLoopActive = true;
+    cancelAnimationFrame(shipThrustFadeFrame);
+    shipThrustFadeFrame = 0;
     shipThrustAudio.volume = 0.42;
-    const playPromise = shipThrustAudio.play();
-    if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    if (shipThrustAudio.paused) {
+      const playPromise = shipThrustAudio.play();
+      if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    }
   } else {
-    shipThrustAudio.pause();
-    shipThrustAudio.currentTime = 0;
+    if (!shipThrustLoopActive) return;
+    shipThrustLoopActive = false;
+    fadeOutShipThrust();
   }
+}
+
+function fadeOutShipThrust() {
+  if (!shipThrustAudio || shipThrustAudio.paused) return;
+  cancelAnimationFrame(shipThrustFadeFrame);
+  const startVolume = shipThrustAudio.volume;
+  const startTime = performance.now();
+  const duration = 140;
+  const fade = (now) => {
+    const t = Math.min(1, (now - startTime) / duration);
+    shipThrustAudio.volume = startVolume * (1 - t);
+    if (t < 1) {
+      shipThrustFadeFrame = requestAnimationFrame(fade);
+    } else {
+      shipThrustAudio.pause();
+      shipThrustAudio.currentTime = 0;
+      shipThrustAudio.volume = 0.42;
+      shipThrustFadeFrame = 0;
+    }
+  };
+  shipThrustFadeFrame = requestAnimationFrame(fade);
 }
 
 function updateSoundButton() {
