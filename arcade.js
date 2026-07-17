@@ -133,7 +133,8 @@ const SOUND_FILES = {
   levelStart: "assets/sounds/New Level Start.wav",
   kitesAppear: "assets/sounds/Kites Appear.wav",
   hyperspace: "assets/sounds/Hyperspace.wav",
-  shield: "assets/sounds/Shield.wav",
+  shield: "assets/sounds/Ship Shield.wav",
+  starHit: "assets/sounds/Star Hit.wav",
   shipThrust: "assets/sounds/Ship Thrust.wav",
   spaceCraft: "assets/sounds/Space Craft.wav",
   died: "assets/sounds/Died.wav"
@@ -1025,7 +1026,6 @@ function hitSolidStar(index) {
   star.hitsLeft -= 1;
   star.color = randomSolidStarColor(star.color);
   burst(star.x, star.y, star.color, 8, 130);
-  playSound("explosion", () => playNoise(0.08, 0.08, 520), 0.34);
   if (star.hitsLeft <= 0) {
     state.asteroids.splice(index, 1);
     const points = star.bonusSolidStar ? 750 : 500;
@@ -1033,6 +1033,8 @@ function hitSolidStar(index) {
     if (star.bonus) state.bonusScore += points;
     burst(star.x, star.y, star.color, 34, 250);
     playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.62);
+  } else {
+    playSound("starHit", () => playNoise(0.08, 0.08, 520), 0.5);
   }
 }
 
