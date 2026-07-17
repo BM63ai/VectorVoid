@@ -134,6 +134,7 @@ const SOUND_FILES = {
   kitesAppear: "assets/sounds/Kites Appear.wav",
   hyperspace: "assets/sounds/Hyperspace.wav",
   shield: "assets/sounds/Shield.wav",
+  shipThrust: "assets/sounds/Ship Thrust.wav",
   spaceCraft: "assets/sounds/Space Craft.wav",
   died: "assets/sounds/Died.wav"
 };
@@ -155,6 +156,7 @@ let audioCtx = null;
 let masterGain = null;
 let audioEnabled = false;
 let soundBank = {};
+let shipThrustAudio = null;
 let spaceCraftAudio = null;
 let highScores = readStoredHighScores();
 let pendingHighScore = null;
@@ -311,6 +313,7 @@ function startLevelTest() {
 function returnToMenu() {
   running = false;
   paused = false;
+  setShipThrustLoop(false);
   setSpaceCraftLoop(false);
   cancelAnimationFrame(rafId);
   hideScoreEntry();
@@ -780,7 +783,10 @@ function updateAttract(dt) {
 
 function updateShip(dt) {
   const s = state.ship;
-  if (s.dead) return;
+  if (s.dead) {
+    setShipThrustLoop(false);
+    return;
+  }
   if (s.inv > 0 && shipSpawnBlocked()) {
     s.inv = Math.max(s.inv, RESPAWN_BLOCKED_HOLD_SECONDS);
   } else {
@@ -792,6 +798,7 @@ function updateShip(dt) {
 
   const thrusting = keys.ArrowUp || keys.w || pointer.down || gamepadThrusting();
   s.thrust = thrusting ? Math.min(1, s.thrust + dt * 8) : Math.max(0, s.thrust - dt * 5);
+  setShipThrustLoop(thrusting && !paused);
   if (pointer.down) {
     const target = Math.atan2(pointer.y - s.y, pointer.x - s.x);
     s.a = turnToward(s.a, target, 6.4 * dt);
@@ -1300,6 +1307,7 @@ function killShip() {
   if (state.ship.dead) return;
   const wasKiteLevel = state.mode === "kiteLevel";
   spawnShipDebris();
+  setShipThrustLoop(false);
   playSound("died", () => {
     playNoise(0.55, 0.28, 120);
     playTone(160, 48, 0.42, "sawtooth", 0.055);
@@ -1442,7 +1450,7 @@ function addScore(points) {
     playSound("extraLife", () => {
       playTone(520, 1040, 0.22, "square", 0.045);
       playTone(780, 1320, 0.18, "square", 0.035, 0.12);
-    }, 0.5);
+    }, 1);
     say("Extra ship awarded");
   }
   if (state.score > state.best) {
@@ -1452,6 +1460,7 @@ function addScore(points) {
 
 function endGame() {
   running = false;
+  setShipThrustLoop(false);
   setSpaceCraftLoop(false);
   cancelAnimationFrame(rafId);
   banner.classList.remove("hidden");
@@ -2205,6 +2214,11 @@ function loadSoundBank() {
     audio.volume = 0.7;
     soundBank[name] = audio;
   }
+  shipThrustAudio = soundBank.shipThrust;
+  if (shipThrustAudio) {
+    shipThrustAudio.loop = true;
+    shipThrustAudio.volume = 0.42;
+  }
   spaceCraftAudio = soundBank.spaceCraft;
   if (spaceCraftAudio) {
     spaceCraftAudio.loop = true;
@@ -2290,6 +2304,20 @@ function setSpaceCraftLoop(active) {
   }
 }
 
+function setShipThrustLoop(active) {
+  if (!audioEnabled && !active) return;
+  loadSoundBank();
+  if (!shipThrustAudio) return;
+  if (active) {
+    shipThrustAudio.volume = 0.42;
+    const playPromise = shipThrustAudio.play();
+    if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+  } else {
+    shipThrustAudio.pause();
+    shipThrustAudio.currentTime = 0;
+  }
+}
+
 function updateSoundButton() {
   if (!soundButton) return;
   const stateText = audioCtx ? audioCtx.state : "off";
@@ -2301,7 +2329,7 @@ function testSound() {
   ensureAudio();
   audioEnabled = true;
   playSound("fire", () => playTone(220, 880, 0.18, "square", 0.12), 0.78);
-  playSound("extraLife", () => playTone(880, 440, 0.16, "triangle", 0.09, 0.16), 0.5);
+  playSound("extraLife", () => playTone(880, 440, 0.16, "triangle", 0.09, 0.16), 1);
   say("Sound test");
   updateHud();
 }
@@ -2368,6 +2396,7 @@ function clamp(value, min, max) {
 function togglePause() {
   if (!running) return;
   paused = !paused;
+  setShipThrustLoop(false);
   setSpaceCraftLoop(!paused && state.ufos.length > 0);
   playTone(paused ? 260 : 420, paused ? 180 : 620, 0.12, "triangle", 0.03);
   pauseButton.textContent = paused ? "Resume" : "Pause";
