@@ -126,17 +126,16 @@ const DIFFICULTIES = {
   }
 };
 const SOUND_FILES = {
-  fire: "assets/sounds/laserRetro_000.ogg",
-  ufoFire: "assets/sounds/laserSmall_000.ogg",
-  largeShot: "assets/sounds/laserLarge_000.ogg",
-  asteroidSmall: "assets/sounds/impactMetal_000.ogg",
-  asteroidLarge: "assets/sounds/explosionCrunch_000.ogg",
-  shipExplosion: "assets/sounds/explosionCrunch_003.ogg",
-  ufoExplosion: "assets/sounds/lowFrequency_explosion_000.ogg",
-  hyperspace: "assets/sounds/forceField_000.ogg",
-  extraLife: "assets/sounds/computerNoise_001.ogg",
-  largeSaucer: "assets/sounds/spaceEngineSmall_000.ogg",
-  thrust: "assets/sounds/thrusterFire_000.ogg"
+  fire: "assets/sounds/Fire.wav",
+  explosion: "assets/sounds/Explosion.wav",
+  ufoFire: "assets/sounds/Alien Ship Fire.wav",
+  extraLife: "assets/sounds/Extra Life.wav",
+  levelStart: "assets/sounds/New Level Start.wav",
+  kitesAppear: "assets/sounds/Kites Appear.wav",
+  hyperspace: "assets/sounds/Hyperspace.wav",
+  shield: "assets/sounds/Shield.wav",
+  spaceCraft: "assets/sounds/Space Craft.wav",
+  died: "assets/sounds/Died.wav"
 };
 
 let dpr = 1;
@@ -153,12 +152,10 @@ let keys = {};
 let padState = { buttons: [], connected: false, name: "" };
 let pointer = { x: W / 2, y: H / 2, down: false, active: false };
 let audioCtx = null;
-let thrustOsc = null;
-let thrustGain = null;
 let masterGain = null;
 let audioEnabled = false;
 let soundBank = {};
-let thrustAudio = null;
+let spaceCraftAudio = null;
 let highScores = readStoredHighScores();
 let pendingHighScore = null;
 let difficulty = DIFFICULTIES[localStorage.getItem("vectorVoidDifficulty") || "easy"] || DIFFICULTIES.easy;
@@ -301,7 +298,6 @@ function startGame(startLevel = null) {
   banner.classList.add("hidden");
   pauseButton.textContent = "Pause";
   spawnWave();
-  playSound("extraLife", () => playTone(280, 660, 0.18, "square", 0.035), 0.38);
   updateHud();
   lastTime = performance.now();
   rafId = requestAnimationFrame(loop);
@@ -315,7 +311,7 @@ function startLevelTest() {
 function returnToMenu() {
   running = false;
   paused = false;
-  setThrustSound(false);
+  setSpaceCraftLoop(false);
   cancelAnimationFrame(rafId);
   hideScoreEntry();
   state = newState();
@@ -375,6 +371,7 @@ function startWaveIntro(special = null) {
   state.ufos = [];
   state.kites = [];
   state.asteroids = [];
+  setSpaceCraftLoop(false);
   state.nextUfo = Math.max(5, 13 - state.wave * 0.8);
   state.kiteCooldown = kitesAllowed() ? initialKiteCooldownSeconds() : Infinity;
   state.bonusWave = false;
@@ -386,6 +383,7 @@ function startWaveIntro(special = null) {
     shapes: shapesForWave(state.wave),
     count: special === "blackout" ? BLACKOUT_INITIAL_SHAPES : maxShapesForWave(state.wave)
   };
+  playSound("levelStart", () => playTone(280, 660, 0.18, "square", 0.035), 0.58);
   say(`Level ${state.displayLevel}: stand by`);
 }
 
@@ -486,8 +484,10 @@ function startBonusIntro() {
   state.asteroids = [];
   state.ufos = [];
   state.kites = [];
+  setSpaceCraftLoop(false);
   state.nextUfo = Infinity;
   state.kiteCooldown = Infinity;
+  playSound("levelStart", () => playTone(280, 660, 0.18, "square", 0.035), 0.58);
   say("Destroy star targets. Pink stars appear with 5 seconds left.");
 }
 
@@ -505,11 +505,13 @@ function startKiteLevel() {
   state.asteroids = [];
   state.ufos = [];
   state.kites = [];
+  setSpaceCraftLoop(false);
   state.nextUfo = Infinity;
   state.kiteCooldown = 0;
   state.shieldCharges = SHIELDS_PER_LEVEL;
   state.shieldTime = 0;
   state.ship.inv = Math.max(state.ship.inv, 1.8);
+  playSound("levelStart", () => playTone(280, 660, 0.18, "square", 0.035), 0.58);
   say("Survive The Kites");
 }
 
@@ -708,6 +710,7 @@ function completeKiteLevel() {
   state.bullets = [];
   state.kites = [];
   state.ufos = [];
+  setSpaceCraftLoop(false);
   say(`Kite bonus score ${state.kiteBonusScore}`);
 }
 
@@ -760,6 +763,7 @@ function completeBonusLevel() {
   state.asteroids = [];
   state.ufos = [];
   state.kites = [];
+  setSpaceCraftLoop(false);
   state.bonusEndTimer = BONUS_END_SECONDS;
   say(`Bonus score ${state.bonusScore}`);
 }
@@ -776,10 +780,7 @@ function updateAttract(dt) {
 
 function updateShip(dt) {
   const s = state.ship;
-  if (s.dead) {
-    setThrustSound(false);
-    return;
-  }
+  if (s.dead) return;
   if (s.inv > 0 && shipSpawnBlocked()) {
     s.inv = Math.max(s.inv, RESPAWN_BLOCKED_HOLD_SECONDS);
   } else {
@@ -791,7 +792,6 @@ function updateShip(dt) {
 
   const thrusting = keys.ArrowUp || keys.w || pointer.down || gamepadThrusting();
   s.thrust = thrusting ? Math.min(1, s.thrust + dt * 8) : Math.max(0, s.thrust - dt * 5);
-  setThrustSound(thrusting && !paused);
   if (pointer.down) {
     const target = Math.atan2(pointer.y - s.y, pointer.x - s.x);
     s.a = turnToward(s.a, target, 6.4 * dt);
@@ -816,7 +816,7 @@ function activateShield() {
   if (!running || paused || state.ship.dead || state.shieldTime > 0 || state.shieldCharges <= 0) return;
   state.shieldCharges -= 1;
   state.shieldTime = SHIELD_SECONDS;
-  playSound("hyperspace", () => playTone(760, 420, 0.12, "triangle", 0.045), 0.44);
+  playSound("shield", () => playTone(760, 420, 0.12, "triangle", 0.045), 0.62);
   say("Shield active");
   updateHud();
 }
@@ -932,7 +932,7 @@ function updateBullets(dt) {
           if (k.hitsLeft > 1) {
             k.hitsLeft -= 1;
             burst(k.x, k.y, k.color || "#ffffff", 12, 170);
-            playSound("asteroidSmall", () => playNoise(0.09, 0.09, 620), 0.42);
+            playSound("explosion", () => playNoise(0.09, 0.09, 620), 0.42);
             state.bullets.splice(bi, 1);
             hit = true;
             break;
@@ -940,7 +940,7 @@ function updateBullets(dt) {
           const points = k.redKite ? KITE_LEVEL_RED_SCORE : 350;
           addScore(points);
           if (state.mode === "kiteLevel") state.kiteBonusScore += points;
-          playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
+          playSound("explosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(k.x, k.y, k.color || "#ffffff", 34, 290);
           state.kites.splice(ki, 1);
           if (state.kites.length === 0 && state.mode !== "kiteLevel") state.kiteCooldown = kiteCooldownSeconds();
@@ -954,7 +954,7 @@ function updateBullets(dt) {
         const u = state.ufos[ui];
         if (distWrap(b.x, b.y, u.x, u.y) < u.r + b.r) {
           addScore(u.small ? 750 : 250);
-          playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.78);
+          playSound("explosion", () => playNoise(0.22, 0.22, 900), 0.78);
           burst(u.x, u.y, "#ff4b6c", 44, 320);
           state.ufos.splice(ui, 1);
           state.bullets.splice(bi, 1);
@@ -990,7 +990,7 @@ function destroyAsteroid(index, awardScore = true, breakApart = true) {
     addScore(points);
     if (a.bonus) state.bonusScore += points;
   }
-  playSound(a.size === 1 ? "asteroidSmall" : "asteroidLarge", () => playNoise(0.1 + a.size * 0.05, 0.11 + a.size * 0.035, 560 - a.size * 80), a.size === 1 ? 0.48 : 0.72);
+  playSound("explosion", () => playNoise(0.1 + a.size * 0.05, 0.11 + a.size * 0.035, 560 - a.size * 80), a.size === 1 ? 0.48 : 0.72);
   burst(a.x, a.y, a.color || "#d9fbff", a.size * 18, 220 + a.size * 90);
   state.shake = Math.max(state.shake, a.size * 2.5);
   if (breakApart && a.size > 1 && !a.bonus) {
@@ -1012,14 +1012,14 @@ function hitSolidStar(index) {
   star.hitsLeft -= 1;
   star.color = randomSolidStarColor(star.color);
   burst(star.x, star.y, star.color, 8, 130);
-  playSound("asteroidSmall", () => playNoise(0.08, 0.08, 520), 0.34);
+  playSound("explosion", () => playNoise(0.08, 0.08, 520), 0.34);
   if (star.hitsLeft <= 0) {
     state.asteroids.splice(index, 1);
     const points = star.bonusSolidStar ? 750 : 500;
     addScore(points);
     if (star.bonus) state.bonusScore += points;
     burst(star.x, star.y, star.color, 34, 250);
-    playSound("ufoExplosion", () => playNoise(0.18, 0.16, 760), 0.62);
+    playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.62);
   }
 }
 
@@ -1112,7 +1112,7 @@ function updateUfos(dt) {
     for (let ai = state.asteroids.length - 1; ai >= 0; ai -= 1) {
       const a = state.asteroids[ai];
       if (distWrap(u.x, u.y, a.x, a.y) < u.r + a.r * 0.82) {
-        playSound("ufoExplosion", () => playNoise(0.22, 0.22, 900), 0.72);
+        playSound("explosion", () => playNoise(0.22, 0.22, 900), 0.72);
         burst(u.x, u.y, "#ff4b6c", 38, 300);
         if (a.solidStar) hitSolidStar(ai);
         else destroyAsteroid(ai, false);
@@ -1122,6 +1122,7 @@ function updateUfos(dt) {
     }
   }
   state.ufos = state.ufos.filter((u) => !u.dead && u.x > -90 && u.x < W + 90);
+  setSpaceCraftLoop(running && !paused && state.ufos.length > 0);
 }
 
 function updateKites(dt) {
@@ -1182,6 +1183,7 @@ function spawnKites() {
       hitsLeft: 1
     });
   }
+  playSound("kitesAppear", () => playTone(420, 760, 0.2, "triangle", 0.04), 0.68);
   state.kiteCooldown = kiteOnly ? kiteLevelRespawnSeconds() : Infinity;
   say("Kites incoming");
 }
@@ -1280,7 +1282,6 @@ function steerUfo(u, dt) {
 function spawnUfo() {
   const left = Math.random() < 0.5;
   const small = difficulty.saucers === "both" && Math.random() < 0.5;
-  playSound(small ? "ufoFire" : "largeSaucer", () => playTone(small ? 740 : 420, small ? 500 : 300, 0.22, "triangle", 0.035), small ? 0.46 : 0.32);
   state.ufos.push({
     x: left ? -60 : W + 60,
     y: rand(110, H - 150),
@@ -1291,6 +1292,7 @@ function spawnUfo() {
     small,
     phase: rand(0, TAU)
   });
+  setSpaceCraftLoop(true);
   say(small ? "Small saucer inbound" : "Flying saucer inbound");
 }
 
@@ -1298,8 +1300,7 @@ function killShip() {
   if (state.ship.dead) return;
   const wasKiteLevel = state.mode === "kiteLevel";
   spawnShipDebris();
-  setThrustSound(false);
-  playSound("shipExplosion", () => {
+  playSound("died", () => {
     playNoise(0.55, 0.28, 120);
     playTone(160, 48, 0.42, "sawtooth", 0.055);
   }, 0.86);
@@ -1451,7 +1452,7 @@ function addScore(points) {
 
 function endGame() {
   running = false;
-  setThrustSound(false);
+  setSpaceCraftLoop(false);
   cancelAnimationFrame(rafId);
   banner.classList.remove("hidden");
   setBannerText("Game Over", `Final score ${state.score}`);
@@ -2204,10 +2205,10 @@ function loadSoundBank() {
     audio.volume = 0.7;
     soundBank[name] = audio;
   }
-  thrustAudio = soundBank.thrust;
-  if (thrustAudio) {
-    thrustAudio.loop = true;
-    thrustAudio.volume = 0.36;
+  spaceCraftAudio = soundBank.spaceCraft;
+  if (spaceCraftAudio) {
+    spaceCraftAudio.loop = true;
+    spaceCraftAudio.volume = 0.34;
   }
 }
 
@@ -2274,35 +2275,19 @@ function playNoise(duration, volume, cutoff) {
   source.start();
 }
 
-function setThrustSound(active) {
+function setSpaceCraftLoop(active) {
   if (!audioEnabled && !active) return;
   loadSoundBank();
-  if (thrustAudio) {
+  if (spaceCraftAudio) {
     if (active) {
-      thrustAudio.volume = 0.32;
-      const playPromise = thrustAudio.play();
+      spaceCraftAudio.volume = 0.34;
+      const playPromise = spaceCraftAudio.play();
       if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
     } else {
-      thrustAudio.pause();
-      thrustAudio.currentTime = 0;
+      spaceCraftAudio.pause();
+      spaceCraftAudio.currentTime = 0;
     }
-    return;
   }
-  const ac = ensureAudio();
-  if (!ac || !masterGain) return;
-  if (!thrustOsc) {
-    thrustOsc = ac.createOscillator();
-    thrustGain = ac.createGain();
-    thrustOsc.type = "sawtooth";
-    thrustOsc.frequency.value = 58;
-    thrustGain.gain.value = 0.0001;
-    thrustOsc.connect(thrustGain);
-    thrustGain.connect(masterGain);
-    thrustOsc.start();
-  }
-  const target = active ? 0.035 : 0.0001;
-  thrustOsc.frequency.setTargetAtTime(active ? 72 : 58, ac.currentTime, 0.04);
-  thrustGain.gain.setTargetAtTime(target, ac.currentTime, 0.035);
 }
 
 function updateSoundButton() {
@@ -2383,7 +2368,7 @@ function clamp(value, min, max) {
 function togglePause() {
   if (!running) return;
   paused = !paused;
-  setThrustSound(false);
+  setSpaceCraftLoop(!paused && state.ufos.length > 0);
   playTone(paused ? 260 : 420, paused ? 180 : 620, 0.12, "triangle", 0.03);
   pauseButton.textContent = paused ? "Resume" : "Pause";
   say(paused ? "Paused" : "Back in motion");
