@@ -498,7 +498,7 @@ static void handle_event(SDL_Event *e, bool *running){
     SDL_Keycode k=e->key.keysym.sym;
     if(k==SDLK_ESCAPE){ mode=MENU; return; }
     if(k==SDLK_h){ highs[0]=(HighScore){"GIZ",36730}; highs[1]=(HighScore){"GIZ",35110}; highs[2]=(HighScore){"GIX",31380}; save_scores(); }
-    if(k==SDLK_c){ start_game(15); return; }
+    if(k==SDLK_c){ start_game(10); return; }
     if(mode==MENU){ if(k==SDLK_SPACE||k==SDLK_RETURN) start_game(0); if(k==SDLK_LEFT||k==SDLK_RIGHT) difficulty=(difficulty+1)%3; }
     else if(mode==GAME_OVER){ if(entry_pos>=0){ if(k==SDLK_BACKSPACE && strlen(entry_name)>0) entry_name[strlen(entry_name)-1]=0; else if(k==SDLK_RETURN||k==SDLK_SPACE) submit_score(); else if(((k>='a'&&k<='z')||(k>='0'&&k<='9')) && strlen(entry_name)<3){ int n=strlen(entry_name); entry_name[n]=(char)((k>='a'&&k<='z')?k-32:k); entry_name[n+1]=0; } } else if(k==SDLK_SPACE||k==SDLK_RETURN) mode=MENU; }
     else { if(k==SDLK_SPACE) fire(); else if(k==SDLK_x) shield(); else if(k==SDLK_DOWN||k==SDLK_RCTRL) hyperspace(); else if(k==SDLK_p) paused=!paused; else if(k==SDLK_e) mode=MENU; }

@@ -51,7 +51,7 @@ Keyboard fallback:
 - Space: fire/start
 - X: shield
 - Down/right Ctrl: hyperspace
-- C: start level 15 test
+- C: start level 10 test
 - H: reset high scores
 - E/Escape: menu
 
