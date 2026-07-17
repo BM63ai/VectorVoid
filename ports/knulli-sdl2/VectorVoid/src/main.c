@@ -67,12 +67,13 @@ static void wrapf(float *x, float *y){ if(*x<0)*x+=W; if(*x>W)*x-=W; if(*y<0)*y+
 static void setc(SDL_Color c, int a){ SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, a); }
 static void linef(float x1,float y1,float x2,float y2){ SDL_RenderDrawLineF(ren,x1,y1,x2,y2); }
 static void glow_line(float x1,float y1,float x2,float y2,SDL_Color c){
-  setc(c, 32);
+  int alpha = c.a ? c.a : 255;
+  setc(c, alpha * 32 / 255);
   SDL_RenderDrawLineF(ren,x1-2,y1,x2-2,y2);
   SDL_RenderDrawLineF(ren,x1+2,y1,x2+2,y2);
   SDL_RenderDrawLineF(ren,x1,y1-2,x2,y2-2);
   SDL_RenderDrawLineF(ren,x1,y1+2,x2,y2+2);
-  setc(c, 255);
+  setc(c, alpha);
   SDL_RenderDrawLineF(ren,x1,y1,x2,y2);
 }
 
@@ -434,7 +435,21 @@ static void draw_star_shape(float x,float y,float r,float a,SDL_Color c){
   for(int i=0;i<10;i++){ float rr=i%2?r*.45f:r, an=a-1.5708f+(float)i/10*TAU, nx=x+cosf(an)*rr, ny=y+sinf(an)*rr; if(i)glow_line(px,py,nx,ny,c); else{fx=nx;fy=ny;} px=nx;py=ny; } glow_line(px,py,fx,fy,c);
 }
 
-static bool visible_blackout(float x,float y){ return mode!=BLACKOUT || distf(x,y,ship.x,ship.y)<145; }
+static float blackout_alpha(float x,float y){
+  if(mode!=BLACKOUT) return 1.0f;
+  float d = distf(x,y,ship.x,ship.y);
+  const float inner = 82.0f, outer = 170.0f;
+  if(d <= inner) return 1.0f;
+  if(d >= outer) return 0.0f;
+  float t = (d - inner) / (outer - inner);
+  float eased = t * t * (3.0f - 2.0f * t);
+  return 1.0f - eased;
+}
+
+static SDL_Color fade_color(SDL_Color c, float alpha){
+  c.a = (Uint8)clampf(alpha * 255.0f, 0.0f, 255.0f);
+  return c;
+}
 
 static void draw_game(void){
   SDL_SetRenderDrawColor(ren,0,4,5,255); SDL_RenderClear(ren);
@@ -442,9 +457,9 @@ static void draw_game(void){
   for(int y=0;y<H;y+=40){SDL_SetRenderDrawColor(ren,12,70,70,40); SDL_RenderDrawLine(ren,0,y,W,y);}
   for(int i=0;i<MAX_STARS;i++){ int b=(int)((0.35f+sinf(stars[i].phase)*0.28f)*stars[i].bright*255); SDL_SetRenderDrawColor(ren,170,255,255,b); SDL_RenderDrawPointF(ren,stars[i].x,stars[i].y); }
   if(mode==BLACKOUT){ SDL_SetRenderDrawColor(ren,0,0,0,247); SDL_Rect r={0,0,W,H}; SDL_RenderFillRect(ren,&r); }
-  for(int i=0;i<shape_count;i++) if(visible_blackout(shapes[i].x,shapes[i].y)){ if(shapes[i].solid) draw_star_shape(shapes[i].x,shapes[i].y,shapes[i].r,shapes[i].a,shapes[i].color); else draw_poly(shapes[i].x,shapes[i].y,shapes[i].r,shapes[i].a,shape_sides(shapes[i].type),shapes[i].color); }
-  for(int i=0;i<kite_count;i++) if(visible_blackout(kites[i].x,kites[i].y)){ SDL_Color c=kites[i].red?C_RED:C_WHITE; float a=atan2f(kites[i].vy,kites[i].vx), r=kites[i].r; setc(c,255); linef(kites[i].x+cosf(a)*r,kites[i].y+sinf(a)*r,kites[i].x+cosf(a+2.25f)*r,kites[i].y+sinf(a+2.25f)*r); linef(kites[i].x+cosf(a+2.25f)*r,kites[i].y+sinf(a+2.25f)*r,kites[i].x-cosf(a)*r*.65f,kites[i].y-sinf(a)*r*.65f); linef(kites[i].x-cosf(a)*r*.65f,kites[i].y-sinf(a)*r*.65f,kites[i].x+cosf(a-2.25f)*r,kites[i].y+sinf(a-2.25f)*r); linef(kites[i].x+cosf(a-2.25f)*r,kites[i].y+sinf(a-2.25f)*r,kites[i].x+cosf(a)*r,kites[i].y+sinf(a)*r); }
-  for(int i=0;i<saucer_count;i++) if(visible_blackout(saucers[i].x,saucers[i].y)){ setc(saucers[i].small?C_YELLOW:C_RED,255); linef(saucers[i].x-saucers[i].r,saucers[i].y,saucers[i].x+saucers[i].r,saucers[i].y); linef(saucers[i].x-saucers[i].r*.55f,saucers[i].y,saucers[i].x-saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f); linef(saucers[i].x-saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,saucers[i].x+saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f); linef(saucers[i].x+saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,saucers[i].x+saucers[i].r*.55f,saucers[i].y); }
+  for(int i=0;i<shape_count;i++){ float alpha=blackout_alpha(shapes[i].x,shapes[i].y); if(alpha>0.01f){ SDL_Color c=fade_color(shapes[i].color,alpha); if(shapes[i].solid) draw_star_shape(shapes[i].x,shapes[i].y,shapes[i].r,shapes[i].a,c); else draw_poly(shapes[i].x,shapes[i].y,shapes[i].r,shapes[i].a,shape_sides(shapes[i].type),c); } }
+  for(int i=0;i<kite_count;i++){ float alpha=blackout_alpha(kites[i].x,kites[i].y); if(alpha>0.01f){ SDL_Color c=fade_color(kites[i].red?C_RED:C_WHITE,alpha); float a=atan2f(kites[i].vy,kites[i].vx), r=kites[i].r; glow_line(kites[i].x+cosf(a)*r,kites[i].y+sinf(a)*r,kites[i].x+cosf(a+2.25f)*r,kites[i].y+sinf(a+2.25f)*r,c); glow_line(kites[i].x+cosf(a+2.25f)*r,kites[i].y+sinf(a+2.25f)*r,kites[i].x-cosf(a)*r*.65f,kites[i].y-sinf(a)*r*.65f,c); glow_line(kites[i].x-cosf(a)*r*.65f,kites[i].y-sinf(a)*r*.65f,kites[i].x+cosf(a-2.25f)*r,kites[i].y+sinf(a-2.25f)*r,c); glow_line(kites[i].x+cosf(a-2.25f)*r,kites[i].y+sinf(a-2.25f)*r,kites[i].x+cosf(a)*r,kites[i].y+sinf(a)*r,c); } }
+  for(int i=0;i<saucer_count;i++){ float alpha=blackout_alpha(saucers[i].x,saucers[i].y); if(alpha>0.01f){ SDL_Color c=fade_color(saucers[i].small?C_YELLOW:C_RED,alpha); glow_line(saucers[i].x-saucers[i].r,saucers[i].y,saucers[i].x+saucers[i].r,saucers[i].y,c); glow_line(saucers[i].x-saucers[i].r*.55f,saucers[i].y,saucers[i].x-saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,c); glow_line(saucers[i].x-saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,saucers[i].x+saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,c); glow_line(saucers[i].x+saucers[i].r*.2f,saucers[i].y-saucers[i].r*.45f,saucers[i].x+saucers[i].r*.55f,saucers[i].y,c); } }
   setc(C_YELLOW,255); for(int i=0;i<bullet_count;i++) SDL_RenderDrawPointF(ren,bullets[i].x,bullets[i].y);
   setc(C_RED,255); for(int i=0;i<enemy_bullet_count;i++) SDL_RenderDrawPointF(ren,enemy_bullets[i].x,enemy_bullets[i].y);
   for(int i=0;i<particle_count;i++){ setc(particles[i].color,(int)(particles[i].life*255)); SDL_RenderDrawPointF(ren,particles[i].x,particles[i].y); }

@@ -1661,9 +1661,13 @@ function drawBlackoutField() {
 function blackoutVisibilityAlpha(obj) {
   if (!blackoutActive() || state.mode === "kiteLevel" || !state.ship || state.ship.dead) return 1;
   const distance = distWrap(obj.x, obj.y, state.ship.x, state.ship.y);
-  if (distance <= 220) return 1;
-  if (distance <= 310) return 0.35;
-  return 0;
+  const inner = 205;
+  const outer = 330;
+  if (distance <= inner) return 1;
+  if (distance >= outer) return 0;
+  const t = (distance - inner) / (outer - inner);
+  const eased = t * t * (3 - 2 * t);
+  return 1 - eased;
 }
 
 function drawSpecialOverlay() {
