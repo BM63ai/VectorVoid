@@ -112,7 +112,7 @@ canvas {
   left: 12px;
   right: 12px;
   display: grid;
-  grid-template-columns: repeat(6, minmax(78px, 1fr));
+  grid-template-columns: repeat(7, minmax(72px, 1fr));
   gap: 8px;
   pointer-events: none;
 }
@@ -123,6 +123,7 @@ canvas {
   border: 1px solid rgba(217, 251, 255, 0.18);
   border-radius: 4px;
   background: var(--panel);
+  text-align: center;
 }
 
 .hud span {

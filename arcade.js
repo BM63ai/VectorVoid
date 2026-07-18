@@ -4,6 +4,7 @@ const scoreEl = document.getElementById("score");
 const waveEl = document.getElementById("wave");
 const livesEl = document.getElementById("lives");
 const shieldEl = document.getElementById("shield");
+const bombEl = document.getElementById("bomb");
 const hyperEl = document.getElementById("hyper");
 const bestEl = document.getElementById("best");
 const statusLine = document.getElementById("statusLine");
@@ -41,6 +42,7 @@ const RESPAWN_BLOCKED_CLEARANCE = 100;
 const RESPAWN_BLOCKED_HOLD_SECONDS = 0.25;
 const SHIELD_SECONDS = 2;
 const SHIELDS_PER_LEVEL = 3;
+const SMART_BOMBS_PER_LEVEL = 1;
 const WAVE_SPAWN_DELAY = 0.5;
 const HIGH_SCORE_KEY = "vectorVoidHighScores";
 const DEFAULT_SCORES = [
@@ -91,6 +93,11 @@ const DIFFICULTIES = {
       { score: 20000, count: 6 },
       { score: 10000, count: 4 },
       { score: 0, count: 2 }
+    ],
+    kiteLevelCounts: [
+      { level: 20, count: 6 },
+      { level: 10, count: 4 },
+      { level: 3, count: 2 }
     ]
   },
   med: {
@@ -109,6 +116,11 @@ const DIFFICULTIES = {
       { score: 25000, count: 8 },
       { score: 10000, count: 6 },
       { score: 0, count: 4 }
+    ],
+    kiteLevelCounts: [
+      { level: 25, count: 8 },
+      { level: 10, count: 6 },
+      { level: 2, count: 4 }
     ]
   },
   hard: {
@@ -126,6 +138,10 @@ const DIFFICULTIES = {
     kiteCounts: [
       { score: 10000, count: 8 },
       { score: 0, count: 6 }
+    ],
+    kiteLevelCounts: [
+      { level: 10, count: 8 },
+      { level: 1, count: 6 }
     ]
   }
 };
@@ -206,6 +222,10 @@ function newState() {
     hyperCooldown: 0,
     shieldCharges: SHIELDS_PER_LEVEL,
     shieldTime: 0,
+    smartBombs: SMART_BOMBS_PER_LEVEL,
+    smartBombPulse: 0,
+    smartBombX: W / 2,
+    smartBombY: H / 2,
     extraLifeAt: mode.extraStep,
     bonusWave: false,
     bonusTimer: 0,
@@ -520,6 +540,8 @@ function makeSolidStar(x, y, hits = 8, bonus = false) {
 function resetLevelResources() {
   state.shieldCharges = SHIELDS_PER_LEVEL;
   state.shieldTime = 0;
+  state.smartBombs = SMART_BOMBS_PER_LEVEL;
+  state.smartBombPulse = 0;
 }
 
 function startBonusIntro() {
@@ -718,6 +740,7 @@ function update(dt) {
   state.messageTime = Math.max(0, state.messageTime - dt);
   state.shake = Math.max(0, state.shake - dt * 32);
   state.flash = Math.max(0, state.flash - dt * 4);
+  state.smartBombPulse = Math.max(0, state.smartBombPulse - dt);
   state.hyperCooldown = Math.max(0, state.hyperCooldown - dt);
   state.shieldTime = Math.max(0, state.shieldTime - dt);
   if (updateBonusFlow(dt)) {
@@ -870,8 +893,7 @@ function updateShip(dt) {
   s.y += s.vy * dt;
   wrap(s);
 
-  if (keys[" "] || keys.Enter) fireBullet();
-  if (keys.ArrowDown || keys.ControlRight) hyperspace();
+  if (keys[" "]) fireBullet();
 }
 
 function activateShield() {
@@ -885,6 +907,47 @@ function activateShield() {
 
 function shieldActive() {
   return state.shieldTime > 0 && !state.ship.dead;
+}
+
+function activateSmartBomb() {
+  if (!running || paused || state.ship.dead || state.smartBombs <= 0) return;
+  state.smartBombs -= 1;
+  state.smartBombX = state.ship.x;
+  state.smartBombY = state.ship.y;
+  state.smartBombPulse = 0.72;
+  state.flash = Math.max(state.flash, 0.32);
+  state.shake = Math.max(state.shake, 9);
+  state.bullets = [];
+
+  for (let ui = state.ufos.length - 1; ui >= 0; ui -= 1) {
+    const u = state.ufos[ui];
+    burst(u.x, u.y, "#ff4b6c", 36, 300);
+    state.ufos.splice(ui, 1);
+  }
+  setSpaceCraftLoop(false);
+
+  for (let ki = state.kites.length - 1; ki >= 0; ki -= 1) {
+    const k = state.kites[ki];
+    burst(k.x, k.y, k.color || "#ffffff", 30, 270);
+    state.kites.splice(ki, 1);
+  }
+  if (state.mode === "kiteLevel") state.kiteCooldown = kiteLevelRespawnSeconds();
+  else if (kitesAllowed()) state.kiteCooldown = kiteCooldownSeconds();
+
+  for (let ai = state.asteroids.length - 1; ai >= 0; ai -= 1) {
+    const a = state.asteroids[ai];
+    if (a.solidStar) {
+      damageSolidStarNoScore(ai);
+    } else {
+      destroyAsteroid(ai, false, true);
+    }
+  }
+
+  playNoise(0.28, 0.24, 980);
+  playTone(170, 720, 0.28, "sawtooth", 0.055);
+  playTone(720, 110, 0.38, "triangle", 0.05, 0.04);
+  say("Smart bomb fired");
+  updateHud();
 }
 
 function pollGamepad() {
@@ -920,6 +983,7 @@ function pollGamepad() {
   if (justPressed(0)) fireBullet();
   if (justPressed(2)) activateShield();
   if (justPressed(3)) hyperspace();
+  if (justPressed(4) || justPressed(5)) activateSmartBomb();
   if (justPressed(9)) togglePause();
 
   padState.left = (pad.axes[0] || 0) < -0.35 || pressed(14);
@@ -1083,6 +1147,20 @@ function hitSolidStar(index) {
     playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.62);
   } else {
     playSound("starHit", () => playNoise(0.08, 0.08, 520), 0.5);
+  }
+}
+
+function damageSolidStarNoScore(index) {
+  const star = state.asteroids[index];
+  if (!star || !star.solidStar) return;
+  star.hitsLeft -= 1;
+  star.color = randomSolidStarColor(star.color);
+  burst(star.x, star.y, star.color, star.hitsLeft <= 0 ? 26 : 10, star.hitsLeft <= 0 ? 230 : 145);
+  if (star.hitsLeft <= 0) {
+    state.asteroids.splice(index, 1);
+    playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.54);
+  } else {
+    playSound("starHit", () => playNoise(0.08, 0.08, 520), 0.42);
   }
 }
 
@@ -1297,10 +1375,17 @@ function kiteSpawnCount() {
     if (difficulty.label === "Med") return 6;
     return 8;
   }
-  for (const rule of difficulty.kiteCounts || []) {
-    if (state.score >= rule.score) return rule.count;
+  let levelCount = 2;
+  for (const rule of difficulty.kiteLevelCounts || []) {
+    if (state.displayLevel >= rule.level) {
+      levelCount = rule.count;
+      break;
+    }
   }
-  return 2;
+  for (const rule of difficulty.kiteCounts || []) {
+    if (state.score >= rule.score) return Math.max(levelCount, rule.count);
+  }
+  return levelCount;
 }
 
 function kitesAllowed() {
@@ -1697,11 +1782,34 @@ function draw() {
   }
   if (state.bonusWave) drawBonusOverlay();
   drawSpecialOverlay();
+  drawSmartBombPulse();
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${state.flash * 0.18})`;
     ctx.fillRect(-20, -20, W + 40, H + 40);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function drawSmartBombPulse() {
+  if (!running || state.smartBombPulse <= 0) return;
+  const t = 1 - state.smartBombPulse / 0.72;
+  const radius = 45 + t * 880;
+  const alpha = Math.max(0, state.smartBombPulse / 0.72);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = "#d9fbff";
+  ctx.shadowColor = "#39e8ff";
+  ctx.shadowBlur = 26;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(state.smartBombX, state.smartBombY, radius, 0, TAU);
+  ctx.stroke();
+  ctx.globalAlpha = alpha * 0.42;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(state.smartBombX, state.smartBombY, radius * 0.68, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function blackoutActive() {
@@ -2201,6 +2309,7 @@ function updateHud() {
   waveEl.textContent = String(state.displayLevel);
   livesEl.textContent = String(Math.max(0, state.lives));
   shieldEl.textContent = state.shieldTime > 0 ? `${Math.ceil(state.shieldTime)}s` : String(state.shieldCharges);
+  bombEl.textContent = String(state.smartBombs);
   hyperEl.textContent = state.hyperCooldown <= 0 ? "Ready" : `${Math.ceil(state.hyperCooldown)}s`;
   bestEl.textContent = String(state.best);
   statusLine.textContent = statusText();
@@ -2557,11 +2666,25 @@ document.addEventListener("keydown", (event) => {
       startLevelTest();
       return;
     }
+    if (event.key === "Control") {
+      event.preventDefault();
+      activateShield();
+      return;
+    }
+    if (event.code === "ShiftRight") {
+      event.preventDefault();
+      hyperspace();
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      activateSmartBomb();
+      return;
+    }
   }
   keys[event.key] = true;
-  if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Control", "Shift"].includes(event.key) || event.code === "ControlRight") event.preventDefault();
+  if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Control", "Shift"].includes(event.key) || event.code === "ControlRight" || event.code === "ShiftRight") event.preventDefault();
   if (event.key === "Escape") togglePause();
-  if (event.key === "Shift") activateShield();
   if (!running && event.key === " ") startGame();
 });
 
