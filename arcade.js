@@ -80,7 +80,7 @@ const DIFFICULTIES = {
     kiteFirstDelay: null,
     kiteCooldownEarly: 20,
     kiteCooldownLate: 15,
-    kiteStartDisplayLevel: 1,
+    kiteStartDisplayLevel: 3,
     kiteSpeedBoost: 1.22,
     kiteHoming: "normal",
     kiteCounts: [
@@ -98,7 +98,7 @@ const DIFFICULTIES = {
     kiteFirstDelay: 20,
     kiteCooldownEarly: 15,
     kiteCooldownLate: 15,
-    kiteStartDisplayLevel: 1,
+    kiteStartDisplayLevel: 2,
     kiteSpeedBoost: 1.38,
     kiteHoming: "normal",
     kiteCounts: [
@@ -313,8 +313,15 @@ function startGame(startLevel = null) {
 }
 
 function startLevelTest() {
-  startGame(10);
-  say("Level 10 test");
+  const value = window.prompt("Start on level 1-99", String(state?.displayLevel || 10));
+  if (value == null) return;
+  const level = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(level) || level < 1 || level > 99) {
+    say("Enter a level from 1 to 99");
+    return;
+  }
+  startGame(level);
+  say(`Level ${level} test`);
 }
 
 function returnToMenu() {
@@ -902,7 +909,7 @@ function gamepadThrusting() {
 function fireBullet() {
   const s = state.ship;
   if (s.fire > 0 || s.dead) return;
-  playSound("fire", () => playTone(820, 210, 0.08, "square", 0.045), 0.58);
+  playSound("fire", () => playTone(820, 210, 0.08, "square", 0.035), 0.36);
   state.bullets.push({
     x: s.x + Math.cos(s.a) * 22,
     y: s.y + Math.sin(s.a) * 22,
