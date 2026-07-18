@@ -436,6 +436,11 @@ canvas {
   align-items: end;
   width: min(360px, 100%);
   padding: 14px;
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   border: 1px solid rgba(217, 251, 255, 0.44);
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.68);

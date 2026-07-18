@@ -358,7 +358,7 @@ function startLevelTest() {
 
 function showLevelEntry() {
   if (running || pendingHighScore != null) return;
-  setBannerText("", "Choose start level 1-99");
+  setBannerText("", "");
   levelEntry.classList.remove("hidden");
   document.querySelector(".difficulty-picker")?.classList.add("hidden");
   startButton.classList.add("hidden");
