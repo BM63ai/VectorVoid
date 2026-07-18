@@ -77,6 +77,7 @@ const KITE_LEVEL_END_SECONDS = 5;
 const KITE_LEVEL_SPEED_MULTIPLIER = 1.2;
 const KITE_LEVEL_RED_SCORE = 1500;
 const KITE_LEVEL_COMPLETION_BONUS = 3000;
+const THEME_VOLUME = 0.75;
 const DIFFICULTIES = {
   easy: {
     label: "Easy",
@@ -2456,7 +2457,7 @@ function loadSoundBank() {
   themeAudio = soundBank.theme;
   if (themeAudio) {
     themeAudio.loop = true;
-    themeAudio.volume = 0.5;
+    themeAudio.volume = THEME_VOLUME;
   }
 }
 
@@ -2524,11 +2525,10 @@ function playNoise(duration, volume, cutoff) {
 }
 
 function setThemeLoop(active) {
-  if (!audioEnabled && !active) return;
   loadSoundBank();
   if (!themeAudio) return;
   if (active && !running) {
-    themeAudio.volume = 0.5;
+    themeAudio.volume = THEME_VOLUME;
     if (themeAudio.paused) {
       themeAudio.currentTime = 0;
       const playPromise = themeAudio.play();
