@@ -1872,7 +1872,6 @@ function draw() {
   }
   if (state.bonusWave) drawBonusOverlay();
   drawSpecialOverlay();
-  drawGameOverNotice();
   drawSmartBombPulse();
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${state.flash * 0.18})`;
@@ -1904,25 +1903,6 @@ function drawSmartBombPulse() {
   ctx.beginPath();
   ctx.arc(state.smartBombX, state.smartBombY, 36 + t * 70, 0, TAU);
   ctx.fill();
-  ctx.restore();
-}
-
-function drawGameOverNotice() {
-  if (running || pendingHighScore != null || state.gameOverNoticeTime <= 0) return;
-  const alpha = Math.min(1, state.gameOverNoticeTime / 0.6);
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.shadowColor = "#d9fbff";
-  ctx.shadowBlur = 28;
-  ctx.strokeStyle = "#d9fbff";
-  ctx.lineWidth = 2.5;
-  ctx.font = "900 84px Orbitron, Arial, sans-serif";
-  ctx.strokeText("GAME OVER", W / 2, H / 2 - 16);
-  ctx.fillStyle = "#ffd65a";
-  ctx.font = "900 24px Orbitron, Arial, sans-serif";
-  ctx.fillText(`FINAL SCORE ${state.score}`, W / 2, H / 2 + 58);
   ctx.restore();
 }
 
