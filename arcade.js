@@ -330,6 +330,7 @@ function startGame(startLevel = null) {
   cancelAnimationFrame(attractRafId);
   hideScoreEntry();
   hideLevelEntry(false);
+  clearGameOverNotice();
   difficulty = DIFFICULTIES[difficultySelect.value] || DIFFICULTIES.easy;
   localStorage.setItem("vectorVoidDifficulty", difficultySelect.value);
   inputLockedToKeyboard = true;
@@ -403,6 +404,7 @@ function returnToMenu() {
   cancelAnimationFrame(rafId);
   hideScoreEntry();
   hideLevelEntry(false);
+  clearGameOverNotice();
   state = newState();
   banner.classList.remove("hidden");
   setBannerText("", "");
@@ -876,7 +878,9 @@ function completeBonusLevel() {
 function updateAttract(dt) {
   if (running || pendingHighScore != null) return;
   state.modeTime += dt;
+  const previousGameOverNotice = state.gameOverNoticeTime;
   state.gameOverNoticeTime = Math.max(0, state.gameOverNoticeTime - dt);
+  if (previousGameOverNotice > 0 && state.gameOverNoticeTime <= 0) clearGameOverNotice();
   attractTimer += dt;
   if (attractTimer < 30) return;
   attractTimer = 0;
@@ -1676,9 +1680,7 @@ function endGame() {
     showScoreEntry();
   } else {
     hideScoreEntry();
-    setBannerText("", "");
-    state.gameOverNoticeTime = 10;
-    startButton.textContent = "Play Again";
+    showGameOverNotice();
   }
   updateHud();
   draw();
@@ -1755,6 +1757,7 @@ function qualifiesForHighScore(score) {
 function showScoreEntry() {
   pendingHighScore = state.score;
   state.gameOverNoticeTime = 0;
+  banner.classList.remove("game-over-only");
   setBannerText("Game Over", `Final score ${state.score}`);
   scoreEntry.classList.remove("hidden");
   document.querySelector(".difficulty-picker")?.classList.add("hidden");
@@ -1788,6 +1791,24 @@ async function submitHighScore() {
   startButton.classList.remove("hidden");
   updateHud();
   startAttractLoop();
+}
+
+function showGameOverNotice() {
+  state.gameOverNoticeTime = 10;
+  banner.classList.add("game-over-only");
+  setBannerText("Game Over", `Final score ${state.score}`);
+  document.querySelector(".difficulty-picker")?.classList.add("hidden");
+  startButton.textContent = "Play Again";
+  startButton.classList.add("hidden");
+}
+
+function clearGameOverNotice() {
+  if (!banner.classList.contains("game-over-only")) return;
+  banner.classList.remove("game-over-only");
+  setBannerText("", "");
+  document.querySelector(".difficulty-picker")?.classList.remove("hidden");
+  startButton.textContent = "Play Again";
+  startButton.classList.remove("hidden");
 }
 
 function updateHighScoreDisplay() {
