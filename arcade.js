@@ -35,6 +35,7 @@ const H = 720;
 const TAU = Math.PI * 2;
 const SHIP_RADIUS = 14;
 const SHIP_DRAW = 0.82;
+const SPEED_CAP_LEVEL = 26;
 const RESPAWN_INVULNERABLE_SECONDS = 1.5;
 const RESPAWN_BLOCKED_CLEARANCE = 100;
 const RESPAWN_BLOCKED_HOLD_SECONDS = 0.25;
@@ -425,7 +426,7 @@ function startWaveIntro(special = null) {
   state.kites = [];
   state.asteroids = [];
   setSpaceCraftLoop(false);
-  state.nextUfo = Math.max(5, 13 - state.wave * 0.8);
+  state.nextUfo = Math.max(5, 13 - speedScaleLevel() * 0.8);
   state.kiteCooldown = kitesAllowed() ? initialKiteCooldownSeconds() : Infinity;
   state.bonusWave = false;
   state.specialLevel = special;
@@ -675,9 +676,13 @@ function maxShapesForWave(wave) {
   return 9;
 }
 
+function speedScaleLevel() {
+  return Math.min(state.wave, SPEED_CAP_LEVEL);
+}
+
 function makeAsteroid(x, y, size, shape = SHAPE_TYPES[0]) {
   const radius = size === 3 ? rand(44, 60) : size === 2 ? rand(25, 35) : rand(13, 20);
-  const speed = (4 - size) * 34 + state.wave * 6 + rand(8, 38);
+  const speed = (4 - size) * 34 + speedScaleLevel() * 6 + rand(8, 38);
   const a = rand(0, TAU);
   const points = [];
   if (shape.points) {
@@ -1142,7 +1147,7 @@ function updateUfos(dt) {
   if (state.asteroids.length > 0) state.nextUfo -= dt;
   if (state.asteroids.length > 0 && state.nextUfo <= 0 && state.ufos.length < 1) {
     spawnUfo();
-    state.nextUfo = rand(12, 20) * Math.max(0.45, 1 - state.wave * 0.04);
+    state.nextUfo = rand(12, 20) * Math.max(0.45, 1 - speedScaleLevel() * 0.04);
   }
 
   for (let ui = state.ufos.length - 1; ui >= 0; ui -= 1) {
@@ -1227,7 +1232,7 @@ function spawnKites() {
     const { x, y } = point;
     const angle = Math.atan2(state.ship.y - y, state.ship.x - x);
     const levelBoost = kiteOnly ? KITE_LEVEL_SPEED_MULTIPLIER : 1;
-    const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost * levelBoost;
+    const speed = (58 + Math.min(34, speedScaleLevel() * 3)) * difficulty.kiteSpeedBoost * levelBoost;
     state.kites.push({
       x,
       y,
@@ -1253,7 +1258,7 @@ function kiteLevelRespawnSeconds() {
 function spawnRedKite() {
   const point = kiteSpawnPoints(8)[Math.floor(rand(0, 8))];
   const angle = Math.atan2(state.ship.y - point.y, state.ship.x - point.x);
-  const speed = (58 + Math.min(34, state.wave * 3)) * difficulty.kiteSpeedBoost * KITE_LEVEL_SPEED_MULTIPLIER;
+  const speed = (58 + Math.min(34, speedScaleLevel() * 3)) * difficulty.kiteSpeedBoost * KITE_LEVEL_SPEED_MULTIPLIER;
   state.kites.push({
     x: point.x,
     y: point.y,
@@ -1460,7 +1465,7 @@ function hyperspace() {
   s.vy *= 0.25;
   s.inv = Math.max(s.inv, 0.9);
   state.hyperCooldown = 7.5;
-  if (Math.random() < Math.min(0.28, 0.06 + state.wave * 0.02)) killShip();
+  if (Math.random() < Math.min(0.28, 0.06 + speedScaleLevel() * 0.02)) killShip();
   else say("Hyperspace jump");
 }
 
