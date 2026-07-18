@@ -515,7 +515,7 @@ function spawnBlackoutReinforcements() {
   state.blackoutReinforcementsPending = false;
   if (!state.blackoutDied) {
     addScore(5000);
-    say("Blackout survived: 5000 bonus");
+    say("Blackout survived: 5000 bonus", 3);
   }
   const shapes = shapesForWave(state.wave);
   for (let i = 0; i < BLACKOUT_REINFORCEMENT_SHAPES; i += 1) {
@@ -2408,9 +2408,9 @@ function kiteStatusText() {
   return `Kites respawn: ${Math.max(0, Math.ceil(state.kiteCooldown))}s.`;
 }
 
-function say(text) {
+function say(text, duration = 2.4) {
   state.message = text;
-  state.messageTime = 2.4;
+  state.messageTime = duration;
 }
 
 function ensureAudio() {
@@ -2538,6 +2538,12 @@ function setThemeLoop(active) {
     themeAudio.pause();
     themeAudio.currentTime = 0;
   }
+}
+
+function kickMenuTheme() {
+  if (running) return;
+  ensureAudio();
+  setThemeLoop(true);
 }
 
 function setSpaceCraftLoop(active) {
@@ -2771,6 +2777,11 @@ document.addEventListener("keydown", (event) => {
       startLevelTest();
       return;
     }
+    if (secretKey === "o" && !running) {
+      event.preventDefault();
+      kickMenuTheme();
+      return;
+    }
     if (event.key === "Control") {
       event.preventDefault();
       activateShield();
@@ -2873,3 +2884,6 @@ updateSoundButton();
 updateAttractPanel();
 loadHighScores();
 startAttractLoop();
+setTimeout(() => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "o" }));
+}, 250);
