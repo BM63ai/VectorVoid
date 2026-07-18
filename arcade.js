@@ -236,6 +236,7 @@ function newState() {
     smartBombY: H / 2,
     bonusNotice: "",
     bonusNoticeTime: 0,
+    gameOverNoticeTime: 0,
     extraLifeAt: mode.extraStep,
     bonusWave: false,
     bonusTimer: 0,
@@ -875,6 +876,7 @@ function completeBonusLevel() {
 function updateAttract(dt) {
   if (running || pendingHighScore != null) return;
   state.modeTime += dt;
+  state.gameOverNoticeTime = Math.max(0, state.gameOverNoticeTime - dt);
   attractTimer += dt;
   if (attractTimer < 30) return;
   attractTimer = 0;
@@ -1670,11 +1672,12 @@ function endGame() {
   setThemeLoop(true);
   cancelAnimationFrame(rafId);
   banner.classList.remove("hidden");
-  setBannerText("Game Over", `Final score ${state.score}`);
   if (qualifiesForHighScore(state.score)) {
     showScoreEntry();
   } else {
     hideScoreEntry();
+    setBannerText("", "");
+    state.gameOverNoticeTime = 10;
     startButton.textContent = "Play Again";
   }
   updateHud();
@@ -1751,7 +1754,8 @@ function qualifiesForHighScore(score) {
 
 function showScoreEntry() {
   pendingHighScore = state.score;
-  setBannerText("High Score", `Final score ${state.score}`);
+  state.gameOverNoticeTime = 0;
+  setBannerText("Game Over", `Final score ${state.score}`);
   scoreEntry.classList.remove("hidden");
   document.querySelector(".difficulty-picker")?.classList.add("hidden");
   startButton.classList.add("hidden");
@@ -1778,7 +1782,7 @@ async function submitHighScore() {
   state.best = highScores[0]?.score || state.best;
   pendingHighScore = null;
   scoreEntry.classList.add("hidden");
-  setBannerText("Game Over", `Saved ${initials} ${state.score}`);
+  setBannerText("", `Saved ${initials} ${state.score}`);
   document.querySelector(".difficulty-picker")?.classList.remove("hidden");
   startButton.textContent = "Play Again";
   startButton.classList.remove("hidden");
@@ -1847,6 +1851,7 @@ function draw() {
   }
   if (state.bonusWave) drawBonusOverlay();
   drawSpecialOverlay();
+  drawGameOverNotice();
   drawSmartBombPulse();
   if (state.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${state.flash * 0.18})`;
@@ -1878,6 +1883,25 @@ function drawSmartBombPulse() {
   ctx.beginPath();
   ctx.arc(state.smartBombX, state.smartBombY, 36 + t * 70, 0, TAU);
   ctx.fill();
+  ctx.restore();
+}
+
+function drawGameOverNotice() {
+  if (running || pendingHighScore != null || state.gameOverNoticeTime <= 0) return;
+  const alpha = Math.min(1, state.gameOverNoticeTime / 0.6);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "#d9fbff";
+  ctx.shadowBlur = 28;
+  ctx.strokeStyle = "#d9fbff";
+  ctx.lineWidth = 2.5;
+  ctx.font = "900 84px Orbitron, Arial, sans-serif";
+  ctx.strokeText("GAME OVER", W / 2, H / 2 - 16);
+  ctx.fillStyle = "#ffd65a";
+  ctx.font = "900 24px Orbitron, Arial, sans-serif";
+  ctx.fillText(`FINAL SCORE ${state.score}`, W / 2, H / 2 + 58);
   ctx.restore();
 }
 
