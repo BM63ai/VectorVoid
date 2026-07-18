@@ -400,6 +400,18 @@ canvas {
   gap: 10px;
   align-items: end;
   width: min(360px, 100%);
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px;
+  border: 1px solid rgba(217, 251, 255, 0.44);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.68);
+  box-shadow:
+    0 0 26px rgba(57, 232, 255, 0.16),
+    inset 0 0 28px rgba(57, 232, 255, 0.08);
 }
 
 .score-entry.hidden {
