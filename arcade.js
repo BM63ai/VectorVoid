@@ -234,6 +234,8 @@ function newState() {
     smartBombPulse: 0,
     smartBombX: W / 2,
     smartBombY: H / 2,
+    bonusNotice: "",
+    bonusNoticeTime: 0,
     extraLifeAt: mode.extraStep,
     bonusWave: false,
     bonusTimer: 0,
@@ -356,7 +358,7 @@ function startLevelTest() {
 
 function showLevelEntry() {
   if (running || pendingHighScore != null) return;
-  setBannerText("Level Test", "Choose a start level 1-99");
+  setBannerText("", "Choose start level 1-99");
   levelEntry.classList.remove("hidden");
   document.querySelector(".difficulty-picker")?.classList.add("hidden");
   startButton.classList.add("hidden");
@@ -519,6 +521,8 @@ function spawnBlackoutReinforcements() {
   state.blackoutReinforcementsPending = false;
   if (!state.blackoutDied) {
     addScore(5000);
+    state.bonusNotice = "BONUS 5000";
+    state.bonusNoticeTime = 3;
     say("Blackout survived: 5000 bonus", 3);
   }
   const shapes = shapesForWave(state.wave);
@@ -759,6 +763,7 @@ function update(dt) {
   state.shake = Math.max(0, state.shake - dt * 32);
   state.flash = Math.max(0, state.flash - dt * 4);
   state.smartBombPulse = Math.max(0, state.smartBombPulse - dt);
+  state.bonusNoticeTime = Math.max(0, state.bonusNoticeTime - dt);
   state.hyperCooldown = Math.max(0, state.hyperCooldown - dt);
   state.shieldTime = Math.max(0, state.shieldTime - dt);
   if (updateBonusFlow(dt)) {
@@ -1931,6 +1936,18 @@ function drawSpecialOverlay() {
     ctx.fillStyle = "#ffd65a";
     ctx.font = "900 24px Orbitron, Arial, sans-serif";
     ctx.fillText("Next wave incoming", W / 2, H / 2 + 42);
+  }
+  if (state.bonusNoticeTime > 0 && state.bonusNotice) {
+    const alpha = Math.min(1, state.bonusNoticeTime / 0.35);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = "#d9fbff";
+    ctx.lineWidth = 2;
+    ctx.font = "900 58px Orbitron, Arial, sans-serif";
+    ctx.strokeText(state.bonusNotice, W / 2, H / 2 - 12);
+    ctx.fillStyle = "#ffd65a";
+    ctx.font = "900 24px Orbitron, Arial, sans-serif";
+    ctx.fillText("Blackout survived", W / 2, H / 2 + 42);
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
