@@ -477,6 +477,11 @@ canvas {
   justify-items: center;
   width: min(300px, 92%);
   padding: 12px;
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   border: 1px solid rgba(217, 251, 255, 0.38);
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.62);
