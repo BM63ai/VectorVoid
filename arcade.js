@@ -63,6 +63,7 @@ const BONUS_COLORS = ["#39a7ff", "#68ffa6", "#ffd65a", "#b86cff", "#35f2ff", "#f
 const BONUS_PINK = "#ff4bce";
 const MUTATION_COLORS = ["#39a7ff", "#68ffa6", "#ff4b6c", "#ffd65a", "#b86cff", "#35f2ff", "#ff9f3d", "#ff4bce", "#ffffff"];
 const SOLID_STAR_COLORS = ["#39a7ff", "#68ffa6", "#ff4b6c", "#ffd65a", "#b86cff", "#35f2ff", "#ff9f3d", "#ff4bce", "#ffffff"];
+const SMART_BOMB_COLORS = ["#39e8ff", "#ff4bce", "#ffd65a", "#68ffa6", "#ffffff"];
 const BONUS_INTRO_SECONDS = 5;
 const BONUS_PLAY_SECONDS = 30;
 const BONUS_END_SECONDS = 5;
@@ -911,22 +912,35 @@ function shieldActive() {
 
 function activateSmartBomb() {
   if (!running || paused || state.ship.dead || state.smartBombs <= 0) return;
+  if (state.bonusWave) {
+    say("Smart bomb offline in bonus round");
+    return;
+  }
   state.smartBombs -= 1;
   state.smartBombX = state.ship.x;
   state.smartBombY = state.ship.y;
-  state.smartBombPulse = 0.72;
-  state.flash = Math.max(state.flash, 0.32);
-  state.shake = Math.max(state.shake, 9);
-  state.bullets = [];
+  state.smartBombPulse = 0.9;
+  state.flash = Math.max(state.flash, 0.5);
+  state.shake = Math.max(state.shake, 14);
+  const enemyBullets = state.bullets.filter((b) => !b.player);
+  const enemyBulletHits = randomSubset(enemyBullets, smartBombHitCount(enemyBullets.length, 2, 0.7));
+  const hitEnemyBullets = new Set(enemyBulletHits);
+  state.bullets = state.bullets.filter((b) => b.player || !hitEnemyBullets.has(b));
 
-  for (let ui = state.ufos.length - 1; ui >= 0; ui -= 1) {
+  const ufoHits = randomSubset(state.ufos, smartBombHitCount(state.ufos.length, 0, 0.75));
+  for (const u of ufoHits) {
+    const ui = state.ufos.indexOf(u);
+    if (ui < 0) continue;
     const u = state.ufos[ui];
     burst(u.x, u.y, "#ff4b6c", 36, 300);
     state.ufos.splice(ui, 1);
   }
-  setSpaceCraftLoop(false);
+  setSpaceCraftLoop(running && !paused && state.ufos.length > 0);
 
-  for (let ki = state.kites.length - 1; ki >= 0; ki -= 1) {
+  const kiteHits = randomSubset(state.kites, smartBombHitCount(state.kites.length, 1, 0.75));
+  for (const k of kiteHits) {
+    const ki = state.kites.indexOf(k);
+    if (ki < 0) continue;
     const k = state.kites[ki];
     burst(k.x, k.y, k.color || "#ffffff", 30, 270);
     state.kites.splice(ki, 1);
@@ -934,7 +948,10 @@ function activateSmartBomb() {
   if (state.mode === "kiteLevel") state.kiteCooldown = kiteLevelRespawnSeconds();
   else if (kitesAllowed()) state.kiteCooldown = kiteCooldownSeconds();
 
-  for (let ai = state.asteroids.length - 1; ai >= 0; ai -= 1) {
+  const asteroidHits = randomSubset(state.asteroids, smartBombHitCount(state.asteroids.length, 2, 0.55));
+  for (const a of asteroidHits) {
+    const ai = state.asteroids.indexOf(a);
+    if (ai < 0) continue;
     const a = state.asteroids[ai];
     if (a.solidStar) {
       damageSolidStarNoScore(ai);
@@ -943,6 +960,12 @@ function activateSmartBomb() {
     }
   }
 
+  for (let i = 0; i < 42; i += 1) {
+    const angle = rand(0, TAU);
+    const radius = rand(18, 88);
+    const color = SMART_BOMB_COLORS[Math.floor(rand(0, SMART_BOMB_COLORS.length))];
+    spark(state.smartBombX + Math.cos(angle) * radius, state.smartBombY + Math.sin(angle) * radius, color, 1, rand(240, 520));
+  }
   playNoise(0.28, 0.24, 980);
   playTone(170, 720, 0.28, "sawtooth", 0.055);
   playTone(720, 110, 0.38, "triangle", 0.05, 0.04);
@@ -1792,23 +1815,27 @@ function draw() {
 
 function drawSmartBombPulse() {
   if (!running || state.smartBombPulse <= 0) return;
-  const t = 1 - state.smartBombPulse / 0.72;
-  const radius = 45 + t * 880;
-  const alpha = Math.max(0, state.smartBombPulse / 0.72);
+  const t = 1 - state.smartBombPulse / 0.9;
+  const radius = 45 + t * 920;
+  const alpha = Math.max(0, state.smartBombPulse / 0.9);
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = "#d9fbff";
-  ctx.shadowColor = "#39e8ff";
-  ctx.shadowBlur = 26;
-  ctx.lineWidth = 5;
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < SMART_BOMB_COLORS.length; i += 1) {
+    const ringRadius = radius * (0.38 + i * 0.15);
+    ctx.globalAlpha = alpha * (0.68 - i * 0.08);
+    ctx.strokeStyle = SMART_BOMB_COLORS[i];
+    ctx.shadowColor = SMART_BOMB_COLORS[i];
+    ctx.shadowBlur = 18 + i * 5;
+    ctx.lineWidth = i === 0 ? 6 : 3;
+    ctx.beginPath();
+    ctx.arc(state.smartBombX, state.smartBombY, ringRadius, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = alpha * 0.3;
+  ctx.fillStyle = "#39e8ff";
   ctx.beginPath();
-  ctx.arc(state.smartBombX, state.smartBombY, radius, 0, TAU);
-  ctx.stroke();
-  ctx.globalAlpha = alpha * 0.42;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(state.smartBombX, state.smartBombY, radius * 0.68, 0, TAU);
-  ctx.stroke();
+  ctx.arc(state.smartBombX, state.smartBombY, 36 + t * 70, 0, TAU);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -2609,6 +2636,29 @@ function turnToward(current, target, step) {
 
 function rand(min, max) {
   return min + Math.random() * (max - min);
+}
+
+function randInt(min, max) {
+  return Math.floor(rand(min, max + 1));
+}
+
+function randomSubset(items, count) {
+  const pool = [...items];
+  const selected = [];
+  const target = Math.max(0, Math.min(pool.length, count));
+  while (selected.length < target && pool.length > 0) {
+    const index = Math.floor(rand(0, pool.length));
+    selected.push(pool.splice(index, 1)[0]);
+  }
+  return selected;
+}
+
+function smartBombHitCount(total, minimum, fraction) {
+  if (total <= 0) return 0;
+  if (total === 1) return minimum <= 0 && Math.random() < 0.5 ? 0 : 1;
+  const min = Math.min(minimum, total - 1);
+  const max = Math.max(min, Math.min(total - 1, Math.ceil(total * fraction)));
+  return randInt(min, max);
 }
 
 function clamp(value, min, max) {
