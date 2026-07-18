@@ -155,6 +155,7 @@ const SOUND_FILES = {
   kitesAppear: "assets/sounds/Kites Appear.wav",
   hyperspace: "assets/sounds/Hyperspace.wav",
   shield: "assets/sounds/Ship Shield.wav",
+  smartBomb: "assets/sounds/Smart Bomb.wav",
   starHit: "assets/sounds/Star Hit.wav",
   shipThrust: "assets/sounds/Ship Thrust.wav",
   spaceCraft: "assets/sounds/Space Craft.wav",
@@ -928,8 +929,8 @@ function activateSmartBomb() {
   state.bullets = state.bullets.filter((b) => b.player || !hitEnemyBullets.has(b));
 
   const ufoHits = randomSubset(state.ufos, smartBombHitCount(state.ufos.length, 0, 0.75));
-  for (const u of ufoHits) {
-    const ui = state.ufos.indexOf(u);
+  for (const hitUfo of ufoHits) {
+    const ui = state.ufos.indexOf(hitUfo);
     if (ui < 0) continue;
     const u = state.ufos[ui];
     burst(u.x, u.y, "#ff4b6c", 36, 300);
@@ -938,8 +939,8 @@ function activateSmartBomb() {
   setSpaceCraftLoop(running && !paused && state.ufos.length > 0);
 
   const kiteHits = randomSubset(state.kites, smartBombHitCount(state.kites.length, 1, 0.75));
-  for (const k of kiteHits) {
-    const ki = state.kites.indexOf(k);
+  for (const hitKite of kiteHits) {
+    const ki = state.kites.indexOf(hitKite);
     if (ki < 0) continue;
     const k = state.kites[ki];
     burst(k.x, k.y, k.color || "#ffffff", 30, 270);
@@ -949,14 +950,14 @@ function activateSmartBomb() {
   else if (kitesAllowed()) state.kiteCooldown = kiteCooldownSeconds();
 
   const asteroidHits = randomSubset(state.asteroids, smartBombHitCount(state.asteroids.length, 2, 0.55));
-  for (const a of asteroidHits) {
-    const ai = state.asteroids.indexOf(a);
+  for (const hitAsteroid of asteroidHits) {
+    const ai = state.asteroids.indexOf(hitAsteroid);
     if (ai < 0) continue;
     const a = state.asteroids[ai];
     if (a.solidStar) {
-      damageSolidStarNoScore(ai);
+      damageSolidStarNoScore(ai, false);
     } else {
-      destroyAsteroid(ai, false, true);
+      damageAsteroidBySmartBomb(ai);
     }
   }
 
@@ -966,9 +967,11 @@ function activateSmartBomb() {
     const color = SMART_BOMB_COLORS[Math.floor(rand(0, SMART_BOMB_COLORS.length))];
     spark(state.smartBombX + Math.cos(angle) * radius, state.smartBombY + Math.sin(angle) * radius, color, 1, rand(240, 520));
   }
-  playNoise(0.28, 0.24, 980);
-  playTone(170, 720, 0.28, "sawtooth", 0.055);
-  playTone(720, 110, 0.38, "triangle", 0.05, 0.04);
+  playSound("smartBomb", () => {
+    playNoise(0.28, 0.24, 980);
+    playTone(170, 720, 0.28, "sawtooth", 0.055);
+    playTone(720, 110, 0.38, "triangle", 0.05, 0.04);
+  }, 0.86);
   say("Smart bomb fired");
   updateHud();
 }
@@ -1155,6 +1158,22 @@ function destroyAsteroid(index, awardScore = true, breakApart = true) {
   }
 }
 
+function damageAsteroidBySmartBomb(index) {
+  const a = state.asteroids[index];
+  if (!a) return;
+  state.asteroids.splice(index, 1);
+  burst(a.x, a.y, a.color || "#d9fbff", Math.max(10, a.size * 10), 180 + a.size * 70);
+  if (a.size > 1 && !a.bonus) {
+    const pieces = a.size === 3 ? 2 : 3;
+    for (let i = 0; i < pieces; i += 1) {
+      const child = makeAsteroid(a.x + rand(-8, 8), a.y + rand(-8, 8), a.size - 1, childShapeFor(a, false));
+      child.vx += rand(-55, 55);
+      child.vy += rand(-55, 55);
+      state.asteroids.push(child);
+    }
+  }
+}
+
 function hitSolidStar(index) {
   const star = state.asteroids[index];
   if (!star || !star.solidStar) return;
@@ -1173,7 +1192,7 @@ function hitSolidStar(index) {
   }
 }
 
-function damageSolidStarNoScore(index) {
+function damageSolidStarNoScore(index, playHitSound = true) {
   const star = state.asteroids[index];
   if (!star || !star.solidStar) return;
   star.hitsLeft -= 1;
@@ -1181,8 +1200,8 @@ function damageSolidStarNoScore(index) {
   burst(star.x, star.y, star.color, star.hitsLeft <= 0 ? 26 : 10, star.hitsLeft <= 0 ? 230 : 145);
   if (star.hitsLeft <= 0) {
     state.asteroids.splice(index, 1);
-    playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.54);
-  } else {
+    if (playHitSound) playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.54);
+  } else if (playHitSound) {
     playSound("starHit", () => playNoise(0.08, 0.08, 520), 0.42);
   }
 }
