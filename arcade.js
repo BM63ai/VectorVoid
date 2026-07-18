@@ -96,8 +96,8 @@ const DIFFICULTIES = {
       { score: 0, count: 2 }
     ],
     kiteLevelCounts: [
-      { level: 20, count: 6 },
-      { level: 10, count: 4 },
+      { level: 9, count: 6 },
+      { level: 6, count: 4 },
       { level: 3, count: 2 }
     ]
   },
@@ -119,8 +119,8 @@ const DIFFICULTIES = {
       { score: 0, count: 4 }
     ],
     kiteLevelCounts: [
-      { level: 25, count: 8 },
-      { level: 10, count: 6 },
+      { level: 9, count: 8 },
+      { level: 5, count: 6 },
       { level: 2, count: 4 }
     ]
   },
@@ -141,7 +141,7 @@ const DIFFICULTIES = {
       { score: 0, count: 6 }
     ],
     kiteLevelCounts: [
-      { level: 10, count: 8 },
+      { level: 6, count: 8 },
       { level: 1, count: 6 }
     ]
   }
@@ -159,6 +159,7 @@ const SOUND_FILES = {
   starHit: "assets/sounds/Star Hit.wav",
   shipThrust: "assets/sounds/Ship Thrust.wav",
   spaceCraft: "assets/sounds/Space Craft.wav",
+  theme: "assets/sounds/Theme Tune.wav",
   died: "assets/sounds/Died.wav"
 };
 
@@ -181,6 +182,7 @@ let audioEnabled = false;
 let soundBank = {};
 let shipThrustAudio = null;
 let spaceCraftAudio = null;
+let themeAudio = null;
 let shipThrustLoopActive = false;
 let shipThrustFadeFrame = 0;
 let spaceCraftLoopActive = false;
@@ -236,6 +238,7 @@ function newState() {
     bonusEndTimer: 0,
     specialLevel: null,
     blackoutTimer: 0,
+    blackoutDied: false,
     blackoutReinforcementsPending: false,
     kiteLevelTimer: 0,
     kiteBonusScore: 0,
@@ -315,6 +318,7 @@ function resize() {
 
 function startGame(startLevel = null) {
   ensureAudio();
+  setThemeLoop(false);
   cancelAnimationFrame(rafId);
   cancelAnimationFrame(attractRafId);
   hideScoreEntry();
@@ -387,6 +391,7 @@ function returnToMenu() {
   paused = false;
   setShipThrustLoop(false);
   setSpaceCraftLoop(false);
+  setThemeLoop(true);
   cancelAnimationFrame(rafId);
   hideScoreEntry();
   hideLevelEntry(false);
@@ -401,6 +406,7 @@ function returnToMenu() {
 }
 
 function startAttractLoop() {
+  setThemeLoop(true);
   cancelAnimationFrame(attractRafId);
   lastAttractTime = performance.now();
   attractRafId = requestAnimationFrame(attractLoop);
@@ -453,6 +459,7 @@ function startWaveIntro(special = null) {
   state.bonusWave = false;
   state.specialLevel = special;
   state.blackoutTimer = 0;
+  state.blackoutDied = false;
   state.blackoutReinforcementsPending = special === "blackout";
   state.kiteLevelTimer = 0;
   state.pendingWave = {
@@ -505,11 +512,15 @@ function spawnWaveAsteroid(index, shapes, clearance = 210) {
 function spawnBlackoutReinforcements() {
   if (!state.blackoutReinforcementsPending) return;
   state.blackoutReinforcementsPending = false;
+  if (!state.blackoutDied) {
+    addScore(5000);
+    say("Blackout survived: 5000 bonus");
+  }
   const shapes = shapesForWave(state.wave);
   for (let i = 0; i < BLACKOUT_REINFORCEMENT_SHAPES; i += 1) {
     spawnWaveAsteroid(BLACKOUT_INITIAL_SHAPES + i, shapes, 190);
   }
-  say("Blackout clear. More shapes incoming.");
+  if (state.blackoutDied) say("Blackout clear. More shapes incoming.");
 }
 
 function solidStarCountForLevel() {
@@ -1489,6 +1500,7 @@ function spawnUfo() {
 function killShip() {
   if (state.ship.dead) return;
   const wasKiteLevel = state.mode === "kiteLevel";
+  if (state.blackoutTimer > 0) state.blackoutDied = true;
   spawnShipDebris();
   setShipThrustLoop(false);
   playSound("died", () => {
@@ -1645,6 +1657,7 @@ function endGame() {
   running = false;
   setShipThrustLoop(false);
   setSpaceCraftLoop(false);
+  setThemeLoop(true);
   cancelAnimationFrame(rafId);
   banner.classList.remove("hidden");
   setBannerText("Game Over", `Final score ${state.score}`);
@@ -2414,6 +2427,7 @@ function ensureAudio() {
     audioCtx.resume().then(updateSoundButton).catch(updateSoundButton);
   }
   updateSoundButton();
+  if (!running) setThemeLoop(true);
   return audioCtx;
 }
 
@@ -2438,6 +2452,11 @@ function loadSoundBank() {
       audio.preload = "auto";
       audio.volume = 0.34;
     }
+  }
+  themeAudio = soundBank.theme;
+  if (themeAudio) {
+    themeAudio.loop = true;
+    themeAudio.volume = 0.32;
   }
 }
 
@@ -2502,6 +2521,23 @@ function playNoise(duration, volume, cutoff) {
   filter.connect(gain);
   gain.connect(masterGain);
   source.start();
+}
+
+function setThemeLoop(active) {
+  if (!audioEnabled && !active) return;
+  loadSoundBank();
+  if (!themeAudio) return;
+  if (active && !running) {
+    themeAudio.volume = 0.32;
+    if (themeAudio.paused) {
+      themeAudio.currentTime = 0;
+      const playPromise = themeAudio.play();
+      if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    }
+  } else {
+    themeAudio.pause();
+    themeAudio.currentTime = 0;
+  }
 }
 
 function setSpaceCraftLoop(active) {
