@@ -464,10 +464,10 @@ function startWaveIntro(special = null) {
   state.kites = [];
   state.asteroids = [];
   setSpaceCraftLoop(false);
+  state.specialLevel = special;
   state.nextUfo = Math.max(5, 13 - speedScaleLevel() * 0.8);
   state.kiteCooldown = kitesAllowed() ? initialKiteCooldownSeconds() : Infinity;
   state.bonusWave = false;
-  state.specialLevel = special;
   state.blackoutTimer = 0;
   state.blackoutDied = false;
   state.blackoutReinforcementsPending = special === "blackout";
@@ -1459,6 +1459,7 @@ function kiteSpawnCount() {
 
 function kitesAllowed() {
   if (state.mode === "kiteLevel") return true;
+  if (state.specialLevel === "blackout") return false;
   return state.displayLevel >= difficulty.kiteStartDisplayLevel;
 }
 
@@ -2428,7 +2429,7 @@ function statusText() {
   if (state.bonusWave) return bonusStatusText(shapeCount);
   if (state.mode === "kiteLevel") return `Survive The Kites ${Math.ceil(state.kiteLevelTimer)}s. ${kiteStatusText()} Shields ${state.shieldCharges}.`;
   if (state.mode === "kiteComplete") return `Survive The Kites bonus score: ${state.kiteBonusScore}.`;
-  if (state.blackoutTimer > 0) return `${shapeCount} Blackout ${Math.ceil(state.blackoutTimer)}s. ${kiteStatusText()}`;
+  if (state.blackoutTimer > 0) return `${shapeCount} Blackout ${Math.ceil(state.blackoutTimer)}s.`;
   const shield = state.shieldTime > 0 ? `Shield ${Math.ceil(state.shieldTime)}s.` : `Shields ${state.shieldCharges}.`;
   const extra = state.messageTime > 0 ? state.message : `${kiteStatusText()} ${shield}`;
   return `${shapeCount} ${extra}`;
