@@ -30,6 +30,9 @@ const saveScoreButton = document.getElementById("saveScoreButton");
 const levelEntry = document.getElementById("levelEntry");
 const levelInput = document.getElementById("levelInput");
 const startLevelButton = document.getElementById("startLevelButton");
+const soundPrompt = document.getElementById("soundPrompt");
+const soundOnButton = document.getElementById("soundOnButton");
+const soundOffButton = document.getElementById("soundOffButton");
 
 const W = 1280;
 const H = 720;
@@ -339,6 +342,7 @@ function startGame(startLevel = null) {
   setBannerText("", "");
   startButton.textContent = "Start";
   banner.classList.add("hidden");
+  hideSoundPrompt();
   pauseButton.textContent = "Pause";
   spawnWave();
   updateHud();
@@ -2527,6 +2531,7 @@ function playNoise(duration, volume, cutoff) {
 function setThemeLoop(active) {
   loadSoundBank();
   if (!themeAudio) return;
+  if (active && soundPrompt && !soundPrompt.classList.contains("hidden")) return;
   if (active && !running) {
     themeAudio.volume = THEME_VOLUME;
     if (themeAudio.paused) {
@@ -2544,6 +2549,10 @@ function kickMenuTheme() {
   if (running) return;
   ensureAudio();
   setThemeLoop(true);
+}
+
+function hideSoundPrompt() {
+  if (soundPrompt) soundPrompt.classList.add("hidden");
 }
 
 function setSpaceCraftLoop(active) {
@@ -2754,6 +2763,26 @@ window.addEventListener("gamepaddisconnected", () => {
 });
 
 document.addEventListener("keydown", (event) => {
+  const promptVisible = soundPrompt && !soundPrompt.classList.contains("hidden");
+  if (!running && promptVisible && !event.repeat) {
+    const choice = event.key.toLowerCase();
+    if (choice === "y") {
+      event.preventDefault();
+      hideSoundPrompt();
+      kickMenuTheme();
+      return;
+    }
+    if (choice === "n") {
+      event.preventDefault();
+      hideSoundPrompt();
+      audioEnabled = false;
+      setThemeLoop(false);
+      updateSoundButton();
+      return;
+    }
+    event.preventDefault();
+    return;
+  }
   if (!audioEnabled) ensureAudio();
   if (pendingHighScore != null && event.key === " ") {
     event.preventDefault();
@@ -2775,11 +2804,6 @@ document.addEventListener("keydown", (event) => {
     if (secretKey === "c" && !running) {
       event.preventDefault();
       startLevelTest();
-      return;
-    }
-    if (secretKey === "o" && !running) {
-      event.preventDefault();
-      kickMenuTheme();
       return;
     }
     if (event.key === "Control") {
@@ -2839,6 +2863,16 @@ restartButton.addEventListener("click", startGame);
 pauseButton.addEventListener("click", togglePause);
 if (hyperButton) hyperButton.addEventListener("click", hyperspace);
 soundButton.addEventListener("click", testSound);
+soundOnButton.addEventListener("click", () => {
+  hideSoundPrompt();
+  kickMenuTheme();
+});
+soundOffButton.addEventListener("click", () => {
+  hideSoundPrompt();
+  audioEnabled = false;
+  setThemeLoop(false);
+  updateSoundButton();
+});
 for (const radio of difficultyRadios) {
   radio.addEventListener("change", () => {
     if (!radio.checked) return;
@@ -2884,6 +2918,3 @@ updateSoundButton();
 updateAttractPanel();
 loadHighScores();
 startAttractLoop();
-setTimeout(() => {
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "o" }));
-}, 250);
