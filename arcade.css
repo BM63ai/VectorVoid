@@ -428,6 +428,48 @@ canvas {
   text-shadow: 0 0 14px rgba(217, 251, 255, 0.7);
 }
 
+.level-entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+  width: min(360px, 100%);
+  padding: 14px;
+  border: 1px solid rgba(217, 251, 255, 0.44);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.68);
+  box-shadow:
+    0 0 26px rgba(57, 232, 255, 0.16),
+    inset 0 0 28px rgba(57, 232, 255, 0.08);
+}
+
+.level-entry.hidden {
+  display: none;
+}
+
+.level-entry label {
+  grid-column: 1 / -1;
+  color: var(--amber);
+  font-weight: 900;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px rgba(255, 214, 90, 0.56);
+}
+
+.level-entry input {
+  min-height: 54px;
+  width: 100%;
+  border: 1px solid rgba(217, 251, 255, 0.58);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--line);
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: 0 0 14px rgba(217, 251, 255, 0.7);
+}
+
 @media (max-width: 820px) {
   .game-shell {
     padding: 6px;

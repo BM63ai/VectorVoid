@@ -26,6 +26,9 @@ const highScoresList = document.getElementById("highScoresList");
 const scoreEntry = document.getElementById("scoreEntry");
 const initialsInput = document.getElementById("initialsInput");
 const saveScoreButton = document.getElementById("saveScoreButton");
+const levelEntry = document.getElementById("levelEntry");
+const levelInput = document.getElementById("levelInput");
+const startLevelButton = document.getElementById("startLevelButton");
 
 const W = 1280;
 const H = 720;
@@ -292,6 +295,7 @@ function startGame(startLevel = null) {
   cancelAnimationFrame(rafId);
   cancelAnimationFrame(attractRafId);
   hideScoreEntry();
+  hideLevelEntry(false);
   difficulty = DIFFICULTIES[difficultySelect.value] || DIFFICULTIES.easy;
   localStorage.setItem("vectorVoidDifficulty", difficultySelect.value);
   inputLockedToKeyboard = true;
@@ -300,6 +304,8 @@ function startGame(startLevel = null) {
     state.wave = startLevel;
     state.displayLevel = startLevel;
   }
+  state.flash = 0;
+  state.shake = 0;
   running = true;
   paused = false;
   setBannerText("", "");
@@ -313,13 +319,42 @@ function startGame(startLevel = null) {
 }
 
 function startLevelTest() {
-  const value = window.prompt("Start on level 1-99", String(state?.displayLevel || 10));
-  if (value == null) return;
-  const level = Number.parseInt(value.trim(), 10);
+  showLevelEntry();
+}
+
+function showLevelEntry() {
+  if (running || pendingHighScore != null) return;
+  setBannerText("Level Test", "Choose a start level 1-99");
+  levelEntry.classList.remove("hidden");
+  document.querySelector(".difficulty-picker")?.classList.add("hidden");
+  startButton.classList.add("hidden");
+  const suggestedLevel = Math.max(1, Math.min(99, Number.parseInt(state?.displayLevel || 10, 10) || 10));
+  levelInput.value = String(suggestedLevel);
+  startLevelButton.disabled = false;
+  setTimeout(() => {
+    levelInput.focus();
+    levelInput.select();
+  }, 0);
+}
+
+function hideLevelEntry(restoreControls = true) {
+  levelEntry.classList.add("hidden");
+  startLevelButton.disabled = false;
+  if (!restoreControls) return;
+  setBannerText("", "");
+  document.querySelector(".difficulty-picker")?.classList.remove("hidden");
+  startButton.classList.remove("hidden");
+}
+
+function submitLevelEntry() {
+  const level = Number.parseInt(levelInput.value, 10);
   if (!Number.isFinite(level) || level < 1 || level > 99) {
     say("Enter a level from 1 to 99");
+    levelInput.focus();
+    levelInput.select();
     return;
   }
+  hideLevelEntry(false);
   startGame(level);
   say(`Level ${level} test`);
 }
@@ -331,6 +366,7 @@ function returnToMenu() {
   setSpaceCraftLoop(false);
   cancelAnimationFrame(rafId);
   hideScoreEntry();
+  hideLevelEntry(false);
   state = newState();
   banner.classList.remove("hidden");
   setBannerText("", "");
@@ -2580,6 +2616,22 @@ initialsInput.addEventListener("keydown", (event) => {
   }
 });
 saveScoreButton.addEventListener("click", submitHighScore);
+levelInput.addEventListener("input", () => {
+  levelInput.value = levelInput.value.replace(/\D/g, "").slice(0, 2);
+  const level = Number.parseInt(levelInput.value, 10);
+  startLevelButton.disabled = !Number.isFinite(level) || level < 1 || level > 99;
+});
+levelInput.addEventListener("keydown", (event) => {
+  event.stopPropagation();
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    submitLevelEntry();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    hideLevelEntry();
+  }
+});
+startLevelButton.addEventListener("click", submitLevelEntry);
 
 resize();
 updateHighScoreDisplay();
