@@ -2390,7 +2390,7 @@ function updateHud() {
   waveEl.textContent = String(state.displayLevel);
   livesEl.textContent = String(Math.max(0, state.lives));
   shieldEl.textContent = state.shieldTime > 0 ? `${Math.ceil(state.shieldTime)}s` : String(state.shieldCharges);
-  bombEl.textContent = String(state.smartBombs);
+  bombEl.textContent = state.bonusWave ? "0" : String(state.smartBombs);
   hyperEl.textContent = state.hyperCooldown <= 0 ? "Ready" : `${Math.ceil(state.hyperCooldown)}s`;
   bestEl.textContent = String(state.best);
   statusLine.textContent = statusText();
