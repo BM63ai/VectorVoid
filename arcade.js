@@ -2456,7 +2456,7 @@ function loadSoundBank() {
   themeAudio = soundBank.theme;
   if (themeAudio) {
     themeAudio.loop = true;
-    themeAudio.volume = 0.32;
+    themeAudio.volume = 0.5;
   }
 }
 
@@ -2528,7 +2528,7 @@ function setThemeLoop(active) {
   loadSoundBank();
   if (!themeAudio) return;
   if (active && !running) {
-    themeAudio.volume = 0.32;
+    themeAudio.volume = 0.5;
     if (themeAudio.paused) {
       themeAudio.currentTime = 0;
       const playPromise = themeAudio.play();
