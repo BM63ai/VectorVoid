@@ -81,6 +81,7 @@ const KITE_LEVEL_END_SECONDS = 5;
 const KITE_LEVEL_SPEED_MULTIPLIER = 1.2;
 const KITE_LEVEL_RED_SCORE = 1500;
 const KITE_LEVEL_COMPLETION_BONUS = 3000;
+const KITE_LEVEL_SURVIVAL_BONUS = 7500;
 const THEME_VOLUME = 0.75;
 const DIFFICULTIES = {
   easy: {
@@ -250,6 +251,7 @@ function newState() {
     blackoutReinforcementsPending: false,
     kiteLevelTimer: 0,
     kiteBonusScore: 0,
+    kiteLevelDied: false,
     redKiteSpawned: false,
     pendingWave: null,
     resumeMode: "playing"
@@ -602,6 +604,7 @@ function startKiteLevel() {
   state.blackoutReinforcementsPending = false;
   state.kiteLevelTimer = KITE_LEVEL_SECONDS;
   state.kiteBonusScore = 0;
+  state.kiteLevelDied = false;
   state.redKiteSpawned = false;
   state.bullets = [];
   state.asteroids = [];
@@ -813,6 +816,10 @@ function updateKiteLevelFlow(dt) {
 function completeKiteLevel() {
   state.kiteBonusScore += KITE_LEVEL_COMPLETION_BONUS;
   addScore(KITE_LEVEL_COMPLETION_BONUS);
+  if (!state.kiteLevelDied) {
+    state.kiteBonusScore += KITE_LEVEL_SURVIVAL_BONUS;
+    addScore(KITE_LEVEL_SURVIVAL_BONUS);
+  }
   state.mode = "kiteComplete";
   state.modeTime = 0;
   state.bullets = [];
@@ -1520,6 +1527,7 @@ function killShip() {
   if (state.ship.dead) return;
   const wasKiteLevel = state.mode === "kiteLevel";
   if (state.blackoutTimer > 0) state.blackoutDied = true;
+  if (wasKiteLevel) state.kiteLevelDied = true;
   spawnShipDebris();
   setShipThrustLoop(false);
   playSound("died", () => {
