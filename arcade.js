@@ -439,7 +439,8 @@ function loop(time) {
   if (!running) return;
   const dt = Math.min(0.033, (time - lastTime) / 1000 || 0);
   lastTime = time;
-  if (!paused) update(dt);
+  if (paused) pollGamepad();
+  else update(dt);
   draw();
   rafId = requestAnimationFrame(loop);
 }
@@ -968,6 +969,7 @@ function activateSmartBomb() {
     const ui = state.ufos.indexOf(hitUfo);
     if (ui < 0) continue;
     const u = state.ufos[ui];
+    addScore(u.small ? 750 : 250);
     burst(u.x, u.y, "#ff4b6c", 36, 300);
     state.ufos.splice(ui, 1);
   }
@@ -978,6 +980,9 @@ function activateSmartBomb() {
     const ki = state.kites.indexOf(hitKite);
     if (ki < 0) continue;
     const k = state.kites[ki];
+    const points = k.redKite ? KITE_LEVEL_RED_SCORE : 350;
+    addScore(points);
+    if (state.mode === "kiteLevel") state.kiteBonusScore += points;
     burst(k.x, k.y, k.color || "#ffffff", 30, 270);
     state.kites.splice(ki, 1);
   }
@@ -990,7 +995,7 @@ function activateSmartBomb() {
     if (ai < 0) continue;
     const a = state.asteroids[ai];
     if (a.solidStar) {
-      damageSolidStarNoScore(ai, false);
+      damageSolidStarNoScore(ai, false, true);
     } else {
       damageAsteroidBySmartBomb(ai);
     }
@@ -1197,6 +1202,9 @@ function damageAsteroidBySmartBomb(index) {
   const a = state.asteroids[index];
   if (!a) return;
   state.asteroids.splice(index, 1);
+  const points = scoreForAsteroid(a);
+  addScore(points);
+  if (a.bonus) state.bonusScore += points;
   burst(a.x, a.y, a.color || "#d9fbff", Math.max(10, a.size * 10), 180 + a.size * 70);
   if (a.size > 1 && !a.bonus) {
     const pieces = a.size === 3 ? 2 : 3;
@@ -1227,7 +1235,7 @@ function hitSolidStar(index) {
   }
 }
 
-function damageSolidStarNoScore(index, playHitSound = true) {
+function damageSolidStarNoScore(index, playHitSound = true, awardScore = false) {
   const star = state.asteroids[index];
   if (!star || !star.solidStar) return;
   star.hitsLeft -= 1;
@@ -1235,6 +1243,11 @@ function damageSolidStarNoScore(index, playHitSound = true) {
   burst(star.x, star.y, star.color, star.hitsLeft <= 0 ? 26 : 10, star.hitsLeft <= 0 ? 230 : 145);
   if (star.hitsLeft <= 0) {
     state.asteroids.splice(index, 1);
+    if (awardScore) {
+      const points = star.bonusSolidStar ? 750 : 500;
+      addScore(points);
+      if (star.bonus) state.bonusScore += points;
+    }
     if (playHitSound) playSound("explosion", () => playNoise(0.18, 0.16, 760), 0.54);
   } else if (playHitSound) {
     playSound("starHit", () => playNoise(0.08, 0.08, 520), 0.42);
@@ -2842,6 +2855,11 @@ document.addEventListener("keydown", (event) => {
     submitHighScore();
     return;
   }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    if (!event.repeat) togglePause();
+    return;
+  }
   if (!event.repeat) {
     const secretKey = event.key.toLowerCase();
     if (secretKey === "h") {
@@ -2877,7 +2895,6 @@ document.addEventListener("keydown", (event) => {
   }
   keys[event.key] = true;
   if ([" ", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Control", "Shift"].includes(event.key) || event.code === "ControlRight" || event.code === "ShiftRight") event.preventDefault();
-  if (event.key === "Escape") togglePause();
   if (!running && event.key === " ") startGame();
 });
 
