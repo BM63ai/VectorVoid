@@ -75,6 +75,7 @@ const BLACKOUT_INITIAL_SHAPES = 6;
 const BLACKOUT_REINFORCEMENT_SHAPES = 3;
 const KITE_LEVEL_SECONDS = 30;
 const KITE_LEVEL_RESPAWN_SECONDS = 3;
+const KITE_LEVEL_MED_RESPAWN_SECONDS = 5;
 const KITE_LEVEL_HARD_RESPAWN_SECONDS = 6;
 const KITE_LEVEL_END_SECONDS = 5;
 const KITE_LEVEL_SPEED_MULTIPLIER = 1.2;
@@ -998,7 +999,7 @@ function activateSmartBomb() {
     playNoise(0.28, 0.24, 980);
     playTone(170, 720, 0.28, "sawtooth", 0.055);
     playTone(720, 110, 0.38, "triangle", 0.05, 0.04);
-  }, 0.86);
+  }, 0.68);
   say("Smart bomb fired");
   updateHud();
 }
@@ -1399,6 +1400,7 @@ function spawnKites() {
 }
 
 function kiteLevelRespawnSeconds() {
+  if (difficulty === DIFFICULTIES.med) return KITE_LEVEL_MED_RESPAWN_SECONDS;
   return difficulty === DIFFICULTIES.hard ? KITE_LEVEL_HARD_RESPAWN_SECONDS : KITE_LEVEL_RESPAWN_SECONDS;
 }
 
@@ -1662,7 +1664,7 @@ function addScore(points) {
     playSound("extraLife", () => {
       playTone(520, 1040, 0.22, "square", 0.045);
       playTone(780, 1320, 0.18, "square", 0.035, 0.12);
-    }, 1);
+    }, 0.82);
     say("Extra ship awarded");
   }
   if (state.score > state.best) {
